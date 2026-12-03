@@ -10,6 +10,10 @@ open http://localhost:8080/3d/  # the 3D build
 open http://localhost:8080/     # the 2D build and balance lab
 ```
 
+> **Also in this repository:** [Static Forecast](static-forecast/README.md), a quiet first-person
+> browser game about a remote weather station — `npm run serve:full`, then open
+> `http://localhost:8080/static-forecast/`.
+
 ## The 3D build — four games, one fight
 
 The same encounter, the same sim, played four ways. Each is a camera plus a control style,

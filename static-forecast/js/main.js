@@ -68,17 +68,20 @@ G.bearing = () => (((-G.yaw / D2R) % 360) + 360) % 360;
 
 // ------------------------------------------------------------------ pointer lock (Esc always gets you a menu)
 const touch = matchMedia('(pointer: coarse)').matches;
-let suppressMenu = false;
+let suppressUntil = 0;
 G.lock = () => {
   if (touch || document.pointerLockElement || G.ui.open || !['play', 'sail'].includes(G.scene) || (G.level && G.level.external)) return;
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* not allowed right now */ }
 };
-G.unlock = () => { if (document.pointerLockElement) { suppressMenu = true; document.exitPointerLock(); } };
+G.unlock = () => { if (document.pointerLockElement) { suppressUntil = performance.now() + 600; document.exitPointerLock(); } };
 canvas.addEventListener('click', () => { G.audio.start(); G.lock(); });
+// Losing the pointer (Esc, alt-tab) pauses. Our own unlocks, and an unlock that is
+// immediately followed by a re-lock, do not.
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement) return;
-  if (suppressMenu) { suppressMenu = false; return; }
-  if (['play', 'sail'].includes(G.scene) && !G.ui.open) G.ui.menu();
+  if (document.pointerLockElement || performance.now() < suppressUntil) return;
+  setTimeout(() => {
+    if (!document.pointerLockElement && ['play', 'sail'].includes(G.scene) && !G.ui.open) G.ui.menu();
+  }, 200);
 });
 G.onPanel = () => G.unlock();
 G.onUiEmpty = () => G.lock();
@@ -251,11 +254,15 @@ G.sleep = async () => {
 
 G.footprint = (x, z) => { if (G.save.settings.memory) G.footprintsTonight.add(`${Math.round(x / 3)},${Math.round(z / 3)}`); };
 
+// "59 15 N 004 37 W", "59°15'N 4°37'W" and the Morse "5915N0437W" all mean the same place
+const normCoords = (v) => String(v).toUpperCase().replace(/[^0-9NSEW]+/g, ' ')
+  .replace(/(\d{2})(\d{2})([NSEW])/g, '$1 $2 $3').replace(/([NSEW])(\d)/g, '$1 $2').replace(/(\d)([NSEW])/g, '$1 $2')
+  .trim().split(/\s+/).map((t) => (/^\d+$/.test(t) ? String(+t) : t)).join(' ');
 G.useBoat = async () => {
   if (!G.save.flags.quiet) { G.msg('The boat has no oars.'); return; }
   const v = await G.ui.prompt({ title: 'The boat', text: 'There are oars now. Where are you rowing to?', placeholder: 'coordinates' });
   if (v === null) return;
-  if (v.toUpperCase().replace(/[^0-9NW]/g, '') === MORSE_COORDS) startSail();
+  if (normCoords(v) === normCoords(MORSE_COORDS)) startSail();
   else G.msg('You row into the fog and straight back out of it. You need somewhere to row to.');
 };
 

@@ -11,7 +11,7 @@ function compass(b) {
   for (let d = Math.ceil((b - 75) / 15) * 15; d <= b + 75; d += 15) {
     const v = ((d % 360) + 360) % 360, x = 50 + ((d - b) / 75) * 50;
     const label = names[v] || (v % 30 === 0 ? String(v) : '·');
-    out += `<span style="left:${x.toFixed(1)}%" class="${names[v] ? 'card' : ''}">${label}</span>`;
+    out += `<span style="left:${x.toFixed(1)}%" class="${names[v] ? 'cardinal' : ''}">${label}</span>`;
   }
   return `<div class="compass">${out}<b>${String(Math.round(b) % 360).padStart(3, '0')}°</b></div>`;
 }
@@ -113,7 +113,7 @@ export class UI {
 
   hud(G) {
     let html = '';
-    const play = ['play', 'sail', 'tidewater'].includes(G.scene);
+    const play = ['play', 'sail'].includes(G.scene);
     if (play) {
       const mins = Math.min(240, Math.floor(G.clock));
       const hh = String(20 + Math.floor(mins / 60)).padStart(2, '0').replace('24', '00');

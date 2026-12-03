@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halyard Interactive - Archive</title><link rel="stylesheet" href="halyard.css"></head>
+<body><div class="wrap">
+<h1>HALYARD INTERACTIVE <small>staff archive</small></h1>
+<div class="nav"><a href="index.html">HOME</a><a href="staff.html">STAFF</a><a href="forum.html">FORUM</a><a href="archive.html">ARCHIVE</a><a href="../">KELDA ROCK</a></div>
+<div id="gate" class="gate">
+<p>This folder is password protected.</p>
+<form id="f"><input id="pw" autocomplete="off" spellcheck="false" aria-label="Password"> <button>Open</button></form>
+<p id="err" class="err" aria-live="polite"></p>
+</div>
+<div id="out"></div>
+<p class="foot">Halyard/1.0 · archive</p>
+</div>
+<script type="module">
+// The archive is sealed with AES-GCM; the key comes from the password (PBKDF2, see tools/seal.mjs).
+// Nothing readable ships until you type the right thing.
+const norm = (s) => s.toUpperCase().replace(/\s+/g, ' ').trim();
+const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const box = await (await fetch('archive.sealed.json')).json();
+async function open(pass) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(pass)), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: un64(box.salt), iterations: box.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(box.iv) }, key, un64(box.data)));
+}
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = document.getElementById('err'); err.textContent = 'checking...';
+  try {
+    document.getElementById('out').innerHTML = await open(document.getElementById('pw').value);
+    document.getElementById('gate').remove();
+    localStorage.setItem('kelda.archiveOpened', '1');
+  } catch { err.textContent = 'ACCESS DENIED'; }
+});
+</script>
+</body></html>

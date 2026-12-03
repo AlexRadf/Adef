@@ -7,6 +7,7 @@
   "scripts": {
     "serve": "python3 -m http.server 8080",
     "sim": "node sim.js --runs 200",
-    "test": "node --test tests/*.mjs"
+    "test": "node --test tests/*.mjs",
+    "serve:full": "node static-forecast/server/server.js"
   }
 }

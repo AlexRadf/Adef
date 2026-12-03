@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halyard Interactive</title><link rel="stylesheet" href="halyard.css"></head>
+<body><div class="wrap">
+<h1>HALYARD INTERACTIVE <small>est. 1994 · Kirkwall</small></h1>
+<div class="nav"><a href="index.html">HOME</a><a href="staff.html">STAFF</a><a href="forum.html">FORUM</a><a href="archive.html">ARCHIVE</a><a href="../">KELDA ROCK</a></div>
+<div class="marquee"><span>*** STATIC FORECAST v0.9 - now shipping on 3 floppies! *** The Kelda Rock relay closes 14 Nov 1997. Thank you for listening. ***</span></div>
+<h2>Welcome!</h2>
+<p>Halyard Interactive is a small games studio on the north coast. Our first and only title, <b>STATIC FORECAST</b>, puts you
+in charge of the Kelda Rock Automated Weather Station for five long nights.</p>
+<p>Read the instruments. Write the forecast. Broadcast it at midnight. Whatever you say becomes tomorrow's weather.</p>
+<hr>
+<h2>News</h2>
+<p><b>14-Nov-1997</b> &mdash; Halyard Interactive is closing. The Kelda Rock relay will be switched off at 00:01 tonight. All forum
+posts will stay up for as long as the server does. Thank you.</p>
+<p><b>30-Oct-1997</b> &mdash; Two-operator mode will not be in the finished game. Sorry to everyone who asked.</p>
+<p><b>02-Jun-1997</b> &mdash; Our lead developer has finished the fog! See the <a href="forum.html">forum</a> for screenshots.</p>
+<hr>
+<p>You are visitor number <span class="counter" id="count">000000</span></p>
+<p class="foot">Best viewed in Netscape Navigator 3.0 at 800x600 · &copy; 1994&ndash;1997 Halyard Interactive<br>
+<!-- staff: the archive password is not on this site. Look up. -->
+<a href="staff.html">webmaster</a></p>
+</div>
+<script>
+  // The counter is honest: it only counts you.
+  const n = (Number(localStorage.getItem('kelda.halyardVisits')) || 0) + 1;
+  localStorage.setItem('kelda.halyardVisits', n);
+  document.getElementById('count').textContent = String(n).padStart(6, '0');
+</script>
+</body></html>

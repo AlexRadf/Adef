@@ -1,0 +1,29 @@
+/* Halyard Interactive, as it looked in 1997. */
+body { margin: 0; background: #c0c0c0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23c0c0c0'/%3E%3Crect width='1' height='1' fill='%23b0b0b0'/%3E%3C/svg%3E"); color: #000; font: 14px "Times New Roman", serif; }
+.wrap { max-width: 720px; margin: 0 auto; background: #fff; border: 2px outset #ddd; padding: 12px 18px 24px; }
+h1 { font: bold 26px Arial, sans-serif; color: #000080; margin: 4px 0; letter-spacing: 1px; }
+h1 small { font-size: 12px; color: #808080; font-weight: normal; letter-spacing: 0; }
+h2 { font: bold 18px Arial, sans-serif; color: #800000; }
+h3 { font: bold 14px "Courier New", monospace; margin: 18px 0 4px; }
+a { color: #0000ee; } a:visited { color: #551a8b; }
+.nav { background: #000080; color: #fff; padding: 4px 8px; font: bold 12px Arial, sans-serif; margin: 8px 0 14px; }
+.nav a { color: #ffff00; margin-right: 10px; }
+.marquee { overflow: hidden; white-space: nowrap; border: 1px inset #999; background: #ffffcc; font: 12px Arial, sans-serif; padding: 2px 0; }
+.marquee span { display: inline-block; padding-left: 100%; animation: scroll 22s linear infinite; }
+@keyframes scroll { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .marquee span { animation: none; padding-left: 4px; } }
+hr { border: 0; border-top: 2px groove #ccc; }
+.foot { font: 11px Arial, sans-serif; color: #808080; text-align: center; margin-top: 18px; }
+table.staff { border-collapse: collapse; width: 100%; }
+table.staff td, table.staff th { border: 1px solid #808080; padding: 4px 6px; vertical-align: top; text-align: left; }
+.struck { text-decoration: line-through; color: #808080; }
+.post { border: 1px solid #808080; margin: 10px 0; }
+.post .who { background: #dcdcdc; font: bold 12px Arial, sans-serif; padding: 2px 6px; }
+.post .body { padding: 6px 8px; }
+.post .when { float: right; font-weight: normal; color: #555; }
+pre { white-space: pre-wrap; font: 13px "Courier New", monospace; background: #f4f4f4; border: 1px solid #ccc; padding: 6px 8px; }
+.meta { font: 12px "Courier New", monospace; color: #555; }
+.gate input { font: 14px "Courier New", monospace; width: 220px; }
+.gate button { font: 14px Arial, sans-serif; }
+.err { color: #c00000; font: 12px "Courier New", monospace; }
+.counter { font: 12px "Courier New", monospace; background: #000; color: #0f0; padding: 1px 4px; }
