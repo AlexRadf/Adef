@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static Forecast</title>
+<meta name="description" content="A quiet browser game about running a remote weather station through five nights.">
+<link rel="icon" id="favicon" href="data:,">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/print.css" media="print">
+</head>
+<body>
+<header class="site-head">
+  <div class="brand">KELDA ROCK <span>AWS</span></div>
+  <nav id="site-nav"><a href="#stage">Station</a><a href="#about">Forecasts</a><a href="halyard/">Halyard</a><a href="#about">About</a></nav>
+</header>
+
+<main>
+  <div id="stage">
+    <canvas id="game" aria-label="Static Forecast"></canvas>
+    <canvas id="screen2d" width="640" height="360"></canvas>
+    <div id="hud" aria-live="off"></div>
+    <div id="subs" aria-live="polite"></div>
+    <div id="overlay"></div>
+    <div id="touch" aria-hidden="true">
+      <div class="pad-l"><button data-k="KeyA">◀</button><button data-k="KeyW">▲</button><button data-k="KeyS">▼</button><button data-k="KeyD">▶</button></div>
+      <div class="pad-r"><button data-k="Escape">ESC</button><button data-k="KeyE">E</button><button data-k="Space">JUMP</button></div>
+    </div>
+  </div>
+
+  <section id="about" class="blurb">
+    <h2>Static Forecast</h2>
+    <p id="about-text">You are the new night operator at the Kelda Rock Automated Weather Station. Each night, walk the island and read
+      the barometer, the anemometer at the top of the mast, the thermometer, the rain gauge and the radio. Build the forecast at the terminal and broadcast it at midnight.
+      Then sleep. Whatever you broadcast becomes the next night's weather.</p>
+    <p class="small">Click the window to look around · WASD to walk · Shift to hurry · Space to jump · E to use what you're looking at · Esc for the menu and Steady mode · M to mute.
+      Everything strange stays inside this tab.</p>
+  </section>
+
+  <section id="below" aria-label="Below the window">
+    <canvas id="below-canvas" height="440"></canvas>
+  </section>
+</main>
+
+<footer id="site-foot"><p>© 1994–1997 Halyard Interactive · Kelda Rock Automated Weather Station</p></footer>
+
+<div id="logbook" class="print-only"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

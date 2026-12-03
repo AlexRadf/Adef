@@ -1,0 +1,6 @@
+{
+  "status": "ok",
+  "station": "kelda-rock",
+  "relay": "closed 1997-11-14",
+  "x-operator-note": "If you're reading the network tab, you're looking in the right kind of place. I sign everything I send. This one I couldn't: the server that signs is not running. Start it and look again. -- E.L."
+}
