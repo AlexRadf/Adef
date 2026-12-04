@@ -66,18 +66,43 @@ export function labelBox(text, w, h, d, { fg = '#ff3fd0', bg = '#1b1b1b' } = {})
   return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [sx, sx, sy, sy, sz, sz]);
 }
 
+// One sky function, shared by the dome and the post-process fog, so the two always agree.
+export const SKY_GLSL = `
+uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uBot;
+uniform vec3 uGlowCol; uniform vec3 uGlowDir; uniform float uGlow;
+vec3 skyCol(vec3 d) {
+  float h = d.y;
+  vec3 c = h > 0.0 ? mix(uHor, uTop, pow(smoothstep(0.0, 0.6, h), 0.75)) : mix(uHor, uBot, smoothstep(0.0, 0.25, -h));
+  float g = max(dot(d, uGlowDir), 0.0);
+  c += uGlowCol * (pow(g, 5.0) * 0.45 + pow(g, 80.0) * 0.9) * uGlow * smoothstep(-0.25, 0.05, h);
+  return c;
+}`;
+export function skyUniforms() {
+  return {
+    uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uBot: { value: new THREE.Color() },
+    uGlowCol: { value: new THREE.Color() }, uGlowDir: { value: new THREE.Vector3(0, 0.2, -1).normalize() }, uGlow: { value: 0 },
+  };
+}
+// Copy a level's sky into a set of sky uniforms.
+export function applySky(u, sky) {
+  u.uTop.value.set(sky.top); u.uHor.value.set(sky.horizon); u.uBot.value.set(sky.bottom);
+  u.uGlowCol.value.set(sky.glow ? sky.glow[0] : '#000000'); u.uGlow.value = sky.glow ? sky.glow[1] : 0;
+  if (sky.glowDir) u.uGlowDir.value.set(...sky.glowDir).normalize();
+}
+
 export function skyDome() {
-  const geo = new THREE.SphereGeometry(500, 32, 16);
+  const geo = new THREE.SphereGeometry(500, 48, 24);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, seams: { value: 0 } },
+    uniforms: { ...skyUniforms(), seams: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform float seams; varying vec3 vP;
+    fragmentShader: `${SKY_GLSL}
+      uniform float seams; varying vec3 vP;
       void main(){
-        float h = vP.y;
-        vec3 c = h > 0.0 ? mix(horizon, top, pow(smoothstep(0.0, 0.55, h), 0.8)) : mix(horizon, bottom, smoothstep(0.0, 0.2, -h));
-        float a = atan(vP.z, vP.x);
-        float s = smoothstep(0.995, 1.0, abs(sin(a * 6.0))) * smoothstep(0.02, 0.3, h) * seams;
+        vec3 d = normalize(vP);
+        vec3 c = skyCol(d);
+        float a = atan(d.z, d.x);
+        float s = smoothstep(0.995, 1.0, abs(sin(a * 6.0))) * smoothstep(0.02, 0.3, d.y) * seams;
         gl_FragColor = vec4(c + s * vec3(0.25), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -87,9 +112,9 @@ export function skyDome() {
   mesh.frustumCulled = false;
   return mesh;
 }
-export function setSky(dome, top, horizon, bottom, seams = 0) {
-  const u = dome.material.uniforms;
-  u.top.value.set(top); u.horizon.value.set(horizon); u.bottom.value.set(bottom); u.seams.value = seams;
+export function setSky(dome, sky) {
+  applySky(dome.material.uniforms, sky);
+  dome.material.uniforms.seams.value = sky.seams || 0;
 }
 
 export function stars(seed = 3, n = 500) {
@@ -100,7 +125,7 @@ export function stars(seed = 3, n = 500) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
   p.frustumCulled = false;
   return p;
 }

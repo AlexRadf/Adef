@@ -1,16 +1,19 @@
 // Static Forecast — boot, the first-person loop, nights, broadcasting and secrets.
-import { SCALE, W, H, Input, makePlayer, updatePlayer, drawPlayer, clamp, R, T } from './engine.js';
+import { SCALE, W, H, Input, clamp, R, T } from './engine.js';
 import { THREE, skyDome, setSky, stars as makeStars, particles, tickParticles, dispose } from './gfx.js';
+import { Look } from './look.js';
+import { natureTick } from './nature.js';
+import { tickAssets } from './assets.js';
 import { makeBody, moveBody3, rayBox, GRAVITY, JUMP_V, WALK, SPRINT } from './physics3d.js';
 import { Audio } from './audio.js';
 import { UI } from './ui.js';
 import { load, store, defaultSave, wipe } from './save.js';
 import { NIGHTS, MORSE_COORDS, THREE_AM, REBUILD_LINES, NOTES, BARO_WORD } from './data.js';
 import { BUILDERS, nightData, yawFor, TUNE } from './world3d.js';
-import { below } from './levels.js';
+BUILDERS.tidewater = tidewaterLevel;
 import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, installPrint, pageTakeover, whisper, londonHour, drawFavicon } from './browser.js';
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding } from './endings.js';
-import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
+import { tidewaterLevel } from './tidewater.js';
 import { startLost } from './lost404.js';
 
 const params = new URLSearchParams(location.search);
@@ -22,25 +25,44 @@ const D2R = Math.PI / 180;
 const canvas = document.getElementById('game');
 const scr = document.getElementById('screen2d');
 const sctx = scr.getContext('2d');
-const belowCanvas = document.getElementById('below-canvas');
-const bctx = belowCanvas.getContext('2d');
 const stage = document.getElementById('stage');
+const belowView = document.getElementById('below-view');
+const moving = ['hud', 'subs', 'overlay', 'touch'].map((id) => document.getElementById(id));
+// The game's view can leave the game window: Below the Page puts it lower down the page.
+function mountView(host) {
+  if (canvas.parentElement === host) return;
+  suppressUntil = performance.now() + 800;   // moving the canvas drops the pointer; that isn't a pause
+  if (host === stage) { stage.insertBefore(canvas, scr); stage.append(...moving); }
+  else host.append(canvas, ...moving);
+  resize();
+}
 
 // ------------------------------------------------------------------ three.js
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const post = new Look(renderer);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.05, 1200);
 camera.rotation.order = 'YXZ';
 const dome = skyDome(); scene.add(dome);
 const starField = makeStars(); scene.add(starField);
 const hemi = new THREE.HemisphereLight('#8090b0', '#302820', 1.4); scene.add(hemi);
-const moon = new THREE.DirectionalLight('#c8d4ff', 0.9); scene.add(moon);
+const moon = new THREE.DirectionalLight('#c8d4ff', 0.9); scene.add(moon); scene.add(moon.target);
+moon.castShadow = true;
+moon.shadow.mapSize.set(2048, 2048);
+Object.assign(moon.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
+moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03;
+const moonDir = new THREE.Vector3(0, 1, 0);
 const rainPts = particles(); scene.add(rainPts);
-scene.fog = new THREE.Fog('#404050', 10, 120);
+// The fog is drawn by the post pass (look.js), so materials don't use it; levels still steer near/far.
+const fog = new THREE.Fog('#404050', 10, 120);
 function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
+  const host = canvas.parentElement || stage;
+  const w = host.clientWidth, h = host.clientHeight;
   renderer.setSize(w, h, false);
+  post.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -70,7 +92,7 @@ G.bearing = () => (((-G.yaw / D2R) % 360) + 360) % 360;
 const touch = matchMedia('(pointer: coarse)').matches;
 let suppressUntil = 0;
 G.lock = () => {
-  if (touch || document.pointerLockElement || G.ui.open || !['play', 'sail'].includes(G.scene) || (G.level && G.level.external)) return;
+  if (touch || document.pointerLockElement || G.ui.open || !['play', 'sail'].includes(G.scene)) return;
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* not allowed right now */ }
 };
 G.unlock = () => { if (document.pointerLockElement) { suppressUntil = performance.now() + 600; document.exitPointerLock(); } };
@@ -87,12 +109,26 @@ G.onPanel = () => G.unlock();
 G.onUiEmpty = () => G.lock();
 
 // ------------------------------------------------------------------ levels
+// Solid things cast and catch the moon's shadow; signs, glows and fog don't.
+function shadeLevel(L) {
+  L.group.traverse((o) => {
+    if (!o.isMesh || o.userData.noShadow) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || m.transparent) return;
+    o.castShadow = o.userData.castShadow ?? true;
+    o.receiveShadow = true;
+  });
+}
 function applyAtmosphere(L) {
-  setSky(dome, L.sky.top, L.sky.horizon, L.sky.bottom, L.sky.seams || 0);
-  scene.fog.color.set(L.fog.color); scene.fog.near = L.fog.near; scene.fog.far = L.fog.far;
+  const m0 = L.moon || ['#ffffff', 0, [0, 1, 0]];
+  if (!L.sky.glowDir) L.sky.glowDir = m0[2];
+  setSky(dome, L.sky);
+  post.setAtmosphere(L.sky, L.fog, L.look);
+  fog.color.set(L.fog.color); fog.near = L.fog.near; fog.far = L.fog.far;
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
   const m = L.moon || ['#ffffff', 0, [0, 1, 0]];
-  moon.color.set(m[0]); moon.intensity = m[1]; moon.position.set(...m[2]);
+  moon.color.set(m[0]); moon.intensity = m[1]; moonDir.set(...m[2]).normalize();
+  moon.castShadow = m[1] > 0 && L.shadows !== false && G.save.settings.graphics !== 'simple';
   starField.visible = !!L.stars;
   renderer.setClearColor(L.fog.color);
 }
@@ -102,15 +138,12 @@ G.go = (id, opts = {}) => {
   if (prev && prev.group) { scene.remove(prev.group); dispose(prev.group); }
   G.near = null; G.hudNote = '';
   G.scene = 'play';
-  if (id === 'below') {
-    G.level = below(G, Math.floor(belowCanvas.clientWidth / SCALE));
-    G.player = makePlayer(G.level.spawn.x, G.level.spawn.y);
-    G.body = null;
-    G.unlock();
-  } else {
+  mountView(id === 'below' ? belowView : stage);
+  {
     const L = BUILDERS[id](G, opts);
     G.level = L;
     scene.add(L.group);
+    shadeLevel(L);
     applyAtmosphere(L);
     let { x, y, z, yaw } = L.spawn;
     if (opts.fromFog && id === 'island') {
@@ -266,8 +299,13 @@ G.useBoat = async () => {
   else G.msg('You row into the fog and straight back out of it. You need somewhere to row to.');
 };
 
-G.startTidewater = () => { G.unlock(); startTidewater(G); };
-G.endTidewater = () => { G.scene = 'play'; G.tw = null; G.msg('The terminal goes back to sleep.'); };
+G.startTidewater = () => {
+  G.go('tidewater', { msg: 'The screen fills with water, and then so does everything else. W and S row, A and D turn, Space casts at a shadow.' });
+};
+G.endTidewater = () => {
+  G.tw = null;
+  G.go('foggap', { x: 22, y: 0, z: -2.4, yaw: 0, msg: 'The terminal goes back to sleep.' });
+};
 
 G.cutOptionsFound = async (fromLoading) => {
   G.save.flags.cutOptions = true; G.persist();
@@ -292,9 +330,10 @@ G.lost404 = () => {
 G.toTitle = () => {
   G.ui.closeAll();
   G.unlock();
+  mountView(stage);
   if (G.level && G.level.group) { scene.remove(G.level.group); dispose(G.level.group); }
   G.level = BUILDERS.island(G);
-  scene.add(G.level.group);
+  scene.add(G.level.group); shadeLevel(G.level);
   applyAtmosphere(G.level);
   G.body = null; G.player = null;
   G.scene = 'title';
@@ -417,49 +456,16 @@ function updateSail(dt) {
   s.pos += s.speed * dt * 32;
   L.boat.position.x = s.x;
   G.body.x = s.x + 0.4; G.body.y = -1.0 + Math.sin(G.time * 1.3) * 0.05; G.body.z = 1.7;
-  scene.fog.far = clamp(120 - (-37.6 - s.x) * 4, 6, 120);
+  fog.far = clamp(120 - (-37.6 - s.x) * 4, 6, 120);
   if (s.pos > 32767) { s.pos = -32768; s.jitter = 2.4; G.audio.blip(80, 1.5, 'sawtooth', 0.05); }
   const pos = Math.floor(s.pos);
   G.hudNote = `POS X: ${pos.toLocaleString('en-GB')}  (int16)`;
   if (inp.pressed('back') && s.speed < 0.5) G.go('island', { x: -35, y: 0, z: 0, yaw: yawFor(90), msg: 'You turn the boat round. The island is still there.' });
 }
 
-// ------------------------------------------------------------------ the loading screen (2D, on the overlay)
+// ------------------------------------------------------------------ the loading screen, which is a place (world3d.js)
 function showLoading(dur, then) {
-  G.unlock();
-  G.scene = 'loading';
-  G.loading = { p: 0, dur, then, walker: null, auto: G.save.night === 3 ? { x: 40 } : null };
-}
-function updateLoading(dt) {
-  const L = G.loading, inp = G.input;
-  if (!L.walker && (inp.pressed('left') || inp.pressed('right'))) L.walker = { x: 40 + L.p * 240 - 3 };
-  if (L.auto) L.auto.x += dt * 30;
-  if (L.walker) {
-    const dir = (inp.is('right') ? 1 : 0) - (inp.is('left') ? 1 : 0);
-    L.walker.x = clamp(L.walker.x + dir * 40 * dt, 36, 290);
-    L.walker.step = (L.walker.step || 0) + (dir ? dt * 10 : 0);
-    L.walker.face = dir || L.walker.face || 1;
-    if (L.walker.x >= 286) {
-      L.walker = null; L.p = 1;
-      G.scene = 'loading-wait';
-      G.cutOptionsFound(true).then(() => { const t = L.then; L.then = null; if (t) t(); });
-    }
-    return;
-  }
-  L.p += dt / L.dur;
-  if (L.p >= 1 && L.then) { const t = L.then; L.then = null; t(); }
-}
-function drawLoading(c) {
-  const L = G.loading;
-  c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  R(c, 0, 0, W, H, '#000');
-  T(c, G.rebuild ? 'REBUILDING FROM MEMORY' : 'KELDA ROCK AWS', 160, 70, '#7fd7ff', 7, 'center');
-  c.strokeStyle = '#7fd7ff'; c.lineWidth = 0.5; c.strokeRect(39.5, 99.5, 241, 7);
-  R(c, 41, 101, 238 * clamp(L.p, 0, 1), 5, '#7fd7ff');
-  R(c, 284, 88, 8, 12, '#222'); R(c, 285, 89, 6, 11, '#7fd7ff22');
-  T(c, `${Math.floor(clamp(L.p, 0, 1) * 100)}%`, 160, 112, '#7fd7ff', 6, 'center');
-  if (L.walker) drawPlayer(c, { x: L.walker.x, y: 89, w: 6, h: 10, face: L.walker.face, step: L.walker.step });
-  else if (L.auto && L.auto.x < 280) { c.globalAlpha = 0.6; drawPlayer(c, { x: L.auto.x, y: 89, w: 6, h: 10, face: 1, step: G.time * 8 }, 1, { coat: '#7a8aa0' }); c.globalAlpha = 1; }
+  G.go('loading', { dur, then });
 }
 
 // ------------------------------------------------------------------ play
@@ -467,11 +473,18 @@ function updatePlay(dt) {
   const L = G.level, inp = G.input;
   inp.idle += dt;
   if (inp.pressed('esc')) { G.ui.menu(); return; }
-  if (L.external) { updateBelow(dt); return; }
   look(dt);
   if (L.update) L.update(G, dt);
   if (G.level !== L || G.scene !== 'play') return;
-  movePlayer(dt);
+  if (L.belowPage) {
+    const r = stage.getBoundingClientRect();
+    if (r.top > -20 && r.bottom > innerHeight * 0.6) {
+      const b = G.belowFrom || {};
+      G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, msg: 'You climb back up into the window.' });
+      return;
+    }
+  }
+  if (!L.noWalk) movePlayer(dt);
   placeCamera();
   G.actLock = Math.max(0, G.actLock - dt);
   G.near = findNear();
@@ -479,7 +492,7 @@ function updatePlay(dt) {
   if (G.level !== L || G.scene !== 'play') return;
 
   // the clock; midnight sends whatever is typed
-  if (L.id !== 'dream' && !G.rebuild) {
+  if (L.id !== 'dream' && !L.noClock && !G.rebuild) {
     G.clock += dt * MINUTES_PER_SECOND;
     if (G.clock >= 230 && !G.warned10 && !G.broadcastSent) { G.warned10 = true; G.say('Relay: ten minutes to the broadcast, Kelda Rock.'); }
     if (G.clock >= 240 && !G.broadcastSent) {
@@ -496,8 +509,8 @@ function updatePlay(dt) {
     // the fog thickens as you walk out onto the flats
     const r = Math.hypot(p.x, p.z);
     const k = clamp((r - (L.fogR - 20)) / 18, 0, 1);
-    scene.fog.far = L.fog.far + (5 - L.fog.far) * k;
-    scene.fog.near = L.fog.near * (1 - k);
+    fog.far = L.fog.far + (5 - L.fog.far) * k;
+    fog.near = L.fog.near * (1 - k);
   }
   const windLvl = island ? (G.save.night === 5 ? 1 : G.save.weather === 'Gale' ? 0.8 : 0.3) : 0.1;
   const radioNear = island ? clamp(1 - Math.hypot(p.x - 3.1, p.z + 2.4) / 6, 0, 1) * (G.save.night >= 3 ? 0.8 : 0.4) : 0;
@@ -509,7 +522,7 @@ function updatePlay(dt) {
     if (rc.bottom < innerHeight * 0.3 && rc.bottom > -innerHeight) {
       G.belowFrom = { x: p.x, y: p.y, z: p.z, yaw: G.yaw };
       G.go('below', { msg: 'The operator slips out of the bottom of the window.' });
-      belowCanvas.scrollIntoView({ block: 'center', behavior: G.steady() ? 'auto' : 'smooth' });
+      belowView.scrollIntoView({ block: 'center', behavior: G.steady() ? 'auto' : 'smooth' });
       return;
     }
   }
@@ -523,24 +536,7 @@ function updatePlay(dt) {
   }
 }
 
-function updateBelow(dt) {
-  const L = G.level;
-  if (L.update) L.update(G, dt);
-  if (G.level !== L) return;
-  updatePlayer(G, dt);
-  const r = stage.getBoundingClientRect();
-  if (r.top > -20 && r.bottom > innerHeight * 0.6) {
-    const b = G.belowFrom || {};
-    G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, msg: 'You climb back up into the window.' });
-  }
-}
-
 // ------------------------------------------------------------------ rendering
-function render2dLevel(c, L) {
-  c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  if (L.draw) L.draw(c, G);
-  if (G.player) drawPlayer(c, G.player, 1);
-}
 function drawStatic(c, label) {
   c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   R(c, 0, 0, W, H, '#111');
@@ -550,29 +546,16 @@ function drawStatic(c, label) {
 
 let lastW = 0;
 function render(dt) {
-  if (stage.clientWidth !== lastW) { lastW = stage.clientWidth; resize(); }
+  { const host = canvas.parentElement || stage; const k = host.clientWidth * 10000 + host.clientHeight; if (k !== lastW) { lastW = k; resize(); } }
   const sc = G.scene, L = G.level;
   let overlay = true;
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   sctx.imageSmoothingEnabled = false;
-  if (sc === 'loading' || sc === 'loading-wait') drawLoading(sctx);
-  else if (sc === 'tidewater') drawTidewater(sctx, G);
-  else if (sc === 'crash') drawStatic(sctx, 'OPERATOR NOT FOUND');
-  else if (L && L.external) {
-    drawStatic(sctx, 'THE OPERATOR HAS LEFT THE WINDOW ↓');
-    const cw = Math.floor(belowCanvas.clientWidth);
-    if (belowCanvas.width !== cw || belowCanvas.height !== 440) {
-      belowCanvas.width = cw; belowCanvas.height = 440;
-      const p = G.player;
-      G.level = below(G, Math.floor(cw / SCALE));
-      p.x = Math.min(p.x, G.level.w - 10);
-    }
-    bctx.setTransform(1, 0, 0, 1, 0, 0);
-    bctx.imageSmoothingEnabled = false;
-    render2dLevel(bctx, G.level);
-  } else overlay = false;
+  if (sc === 'crash') drawStatic(sctx, 'OPERATOR NOT FOUND');
+  else if (L && L.belowPage) drawStatic(sctx, 'THE OPERATOR HAS LEFT THE WINDOW ↓');
+  else overlay = false;
   scr.style.display = overlay ? 'block' : 'none';
-  if (overlay && sc !== 'crash' && !(L && L.external)) return;
+  if (overlay && sc === 'crash') return;
 
   if (sc === 'title') {
     const t = G.time * 0.05;
@@ -586,7 +569,13 @@ function render(dt) {
     tickParticles(rainPts, L.weather || null, camera, dt, L.wind ? L.wind[0] / 5 : 0.3, L.wind ? L.wind[1] / 5 : 0);
     dome.position.copy(camera.position);
     starField.position.copy(camera.position);
-    renderer.render(scene, camera);
+    moon.target.position.set(camera.position.x, camera.position.y, camera.position.z);
+    moon.position.copy(moon.target.position).addScaledVector(moonDir, 70);
+    post.enabled = G.save.settings.graphics !== 'simple';
+    scene.fog = post.enabled ? null : fog;
+    natureTick(G.time);
+    tickAssets(dt);
+    post.render(scene, camera, fog, G.time, G.steady());
   }
   G.flash = Math.max(0, G.flash - dt);
   G.tear = Math.max(0, G.tear - dt);
@@ -608,9 +597,7 @@ function frame(now) {
     G.time += dt;
     if (!G.ui.open) {
       if (G.scene === 'play') updatePlay(dt);
-      else if (G.scene === 'loading') updateLoading(dt);
       else if (G.scene === 'sail') { updateSail(dt); placeCamera(); }
-      else if (G.scene === 'tidewater') updateTidewater(G, dt);
     } else inp.takeMouse();
     if (DEV) devKeys();
   }

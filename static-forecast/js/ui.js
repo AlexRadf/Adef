@@ -113,7 +113,7 @@ export class UI {
 
   hud(G) {
     let html = '';
-    const play = ['play', 'sail'].includes(G.scene);
+    const play = ['play', 'sail'].includes(G.scene) && !(G.level && G.level.noHud);
     if (play) {
       const mins = Math.min(240, Math.floor(G.clock));
       const hh = String(20 + Math.floor(mins / 60)).padStart(2, '0').replace('24', '00');
@@ -205,6 +205,7 @@ export class UI {
     const rows = [
       ['Steady mode', 'steady', [false, true], (v) => (v ? 'on' : 'off')],
       ['Sound', 'muted', [false, true], (v) => (v ? 'off' : 'on')],
+      ['Graphics', 'graphics', ['full', 'simple'], (v) => v],
     ];
     if (night >= 4 || G.save.flags.cutOptions) {
       rows.push(['Fog distance', 'fogDistance', ['normal', 'near'], (v) => v]);

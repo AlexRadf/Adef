@@ -106,7 +106,8 @@ button:disabled { opacity: .4; cursor: default; }
 #about-text[data-taken]::after { content: " She wrote that last sentence. She wrote all of them."; }
 
 #below { margin-top: 60px; }
-#below-canvas { display: block; width: 100%; height: 440px; image-rendering: pixelated; background: #141820; }
+#below-view { position: relative; width: 100%; max-width: 1024px; height: 440px; margin: 0 auto; background: #141820; overflow: hidden; user-select: none; }
+#below-view #game { width: 100%; height: 100%; display: block; }
 
 #site-foot { border-top: 1px solid #222a33; padding: 18px; text-align: center; font: 12px var(--mono); color: var(--dim); }
 
@@ -122,3 +123,5 @@ body.lost-mode > header, body.lost-mode > main, body.lost-mode > footer { visibi
   #site-nav a { margin-left: 8px; font-size: 12px; }
   .panel { padding: 12px; }
 }
+#lost .lost-hint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); font: 12px Georgia, serif; color: #999; opacity: 0; transition: opacity 1s 1.6s; pointer-events: none; }
+#lost .lost-hint.on { opacity: 1; }

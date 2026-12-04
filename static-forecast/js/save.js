@@ -9,7 +9,7 @@ export function newOpId() {
 export function defaultSettings() {
   return {
     steady: false, muted: false, subtitles: true,
-    gravity: 1, memory: true, operators: 1, letHerFinish: false, fogDistance: 'normal',
+    gravity: 1, memory: true, operators: 1, letHerFinish: false, fogDistance: 'normal', graphics: 'full',
   };
 }
 
