@@ -41,6 +41,165 @@ from 1997, talks to whoever might be listening. She is not a ghost and nothing i
 Everything she says is something she wrote or recorded thirty years ago, not knowing if anyone
 would ever hear it.
 
+## The people
+
+### Edda Lisk: the one who made it
+- **Who:** lead developer at Halyard Interactive, 1994–97, and in practice almost the whole
+  team. She designed Kelda Rock, wrote the engine, painted the sky, built the fog, and wrote
+  every forecast and every note in the game. Her login was `elisk`; her tester number was
+  OP-0001.
+- **What she's like:** precise, dry, funny in small doses, stubborn about details nobody else
+  would notice (a password hidden in the colour of the sky; a plank left without collision
+  because "someone should fall through"). Generous: she builds things *for* players, not
+  at them. She hates being the centre of attention and minds terribly being left out of it.
+- **What she wants:** not fame. To be *known*: for one person, once, to know that somebody
+  made this and that it was her. And company: the online relay was her idea of nobody
+  being alone on night five.
+- **What she fears:** being forgotten while her work carries on without her. That fear runs
+  through the whole game: the station that keeps a log of everyone, the lamp left where you
+  stood, the note that only reads in the mirror.
+- **Her arc:** from holding on (keeping the relay up out of her own pocket until the line is
+  cut) to letting go ("it doesn't have to last. it had to be made"). Every ending is a
+  different stage of that.
+- **How she speaks in the game:** only from 1997. Notes, tapes, recordings, lines she wrote for
+  whoever might come back. She is never "live", never a ghost, and never addresses the
+  present directly; she *guesses* at it ("somebody will find it one day and copy it like
+  weather").
+- **Her little fingerprints:** the kettle (always kept warm), walking the loading bar every
+  morning, the fog she walked into for an hour and came out laughing, hiding hints on the
+  forum as OP-0001 and then answering them herself as E.L.
+
+### Martin Halyard: the one whose name is on it
+- **Who:** founder of Halyard Interactive. He had the money (a small inheritance and a bank
+  loan), the office over the chandler's in Kirkwall, and the talent for talking to
+  publishers and magazines. Credited in the game for "design, programming, art". He did a
+  little of each and none of it well.
+- **What he's like:** charming, anxious, a salesman who believed his own pitch. Not cruel. He
+  needed the game to be *his* because the company, the debt and the risk were his, and
+  "a two-person studio" sold worse than "a visionary".
+- **What he did:** gave the interviews ("the game he always wanted to make"); had her name
+  removed from the build when she wouldn't stop arguing about the credits (17 Oct 1997,
+  `deleted by mhalyard`); locked the forum thread when she dropped hints; shelved the game
+  when the publisher walked; kept the rights.
+- **Why:** to start with, convenience. Then habit. Then it was history, and correcting it
+  would have meant admitting it. "It was easier. Then it was a habit, then it was history."
+- **Now (2026):** in his sixties, out of games for decades. Someone sends him a link to the
+  copy. He writes the letter (chapter 4) to an address that came back, and hides "SHE MADE
+  IT" in the first letters of its lines: he can't quite say it straight even now.
+- **Rule:** never a villain. He's what happens when someone takes the simpler story and keeps
+  telling it.
+
+### You: the player
+- Someone in 2026 who clicked a link to an old, never-released game on a preservation page.
+  You're not Edda, not a tester, not chosen. You're just the person who turned up, which, for
+  her, is the whole point.
+- The game calls you "operator" and hands you a number that was somebody else's first. Edda's
+  recordings call you "the second operator": the one she built Station 2 for and never
+  met.
+- What you do matters only in a small way: you notice. You read the colour of the sky. You
+  come back three times. You put a sentence back together with strangers.
+
+### The other operators
+- Other players of the same copy. Her half-finished netcode, switched on by accident when the
+  game was put online, joins them up a little: footprints that aren't yours, a second figure
+  at the desk, someone at the end of the dock who's gone when you get close.
+- They aren't ghosts and the game never says they are. They're people, which is stranger.
+- In the Relay ending, sixty-four of them stand on the island at once: the thing she built
+  the relay for, working for one night.
+
+### The forum regulars (1997)
+- **kelda_fan_96:** the first fan, who walked into the fog for ten minutes. Later holds word
+  12 of the sentence in the beta and wants to find whoever has 11 and 13.
+- **OP-0001:** Edda's own tester account, asking "do the sky colours mean anything?" so she
+  could answer herself as E.L. Martin locked the thread.
+- **boatperson:** spotted the Morse on the mast lamp, and the "shape" in her tapes. The kind
+  of player she made the game for.
+
+### The keeper
+- In the fiction, whoever is "on the relay" now: the voice that answers when a player writes
+  back. Out of the fiction, the person running this copy of the game (see the README). The
+  keeper can sign messages as anything, but should keep to the rules below: never claim to be
+  Edda live, never answer the open questions.
+
+### The copy
+- Not a character, but it acts like one. An automated "preservation" page found a disc image
+  in 2026 and published it: "rights holder unknown · credits as found: M. Halyard". It isn't
+  malicious; it just doesn't ask. It keeps her fog and her sentences and drops her name,
+  doing to her by accident what Martin did on purpose. Over visits it degrades
+  (`[unrecoverable]`), and on night five her corrections show through the page around it.
+
+## The world around them
+
+- **Kelda Rock** is fictional: a small island at 59°15'N 4°37'W, out in the Atlantic west of
+  Orkney, with an automated weather station that sends readings to the mainland "relay".
+  In the game it's where the operator works; in the story it's the place Edda carried in her
+  head before there was a company.
+- **Kirkwall, Orkney, 1994–97.** Halyard works from two rooms over a ship's chandler's. Small
+  studios like it lived on one publisher deal at a time, shipped on floppies and magazine
+  cover discs, and were reviewed in print, where the name on the press release is the
+  name that lasts.
+- **The online idea** was ahead of its time and its budget: dial-up, a single relay server in
+  the office, operators on one island. The online beta ran over the relay in autumn 1997;
+  that's where the TIDEWATER words were handed out and where the forum lived.
+- **Why it was never released:** the publisher pulled out in October 1997 (a merger; small
+  titles were cut). With no deal, Martin shelved it to protect the rights and the company's
+  name. The studio closed on 14 November 1997. The relay line was cut at 00:01.
+- **2026:** old disc images, abandoned websites and forgotten builds are being swept up and
+  republished at scale by archives, aggregators and scrapers. Some of it is preservation;
+  some of it is just copying. Credits, context and consent are often the first things lost.
+  That's the world the game is quietly about, without ever naming anyone.
+
+## Timeline
+
+| When | What happens |
+|---|---|
+| 1994 | Halyard Interactive founded in Kirkwall. Edda starts on Monday with "an island in my head". |
+| Mar 1996 | Edda paints the sky dome in one night. |
+| Jun 1997 | "Our lead developer has finished the fog!" (the website still says so). |
+| Aug 1997 | Martin's magazine interview: "the game he always wanted to make". Her name isn't in it. |
+| Sep 1997 | OP-0001 asks about the sky colours; E.L. answers; Martin locks the thread. |
+| autumn 1997 | Online beta over the relay. TIDEWATER hands out the 64 words. |
+| 17 Oct 1997 | Credits: her name removed by `mhalyard`. She leaves the line blank. |
+| 20 Oct 1997 | The publisher withdraws. No release. |
+| 30 Oct 1997 | Two-operator mode cut. Station 2 left half-built. |
+| 13 Nov 1997 | Last build. It doesn't compile. The station runs anyway. |
+| 14 Nov 1997 | Studio closes. She keeps the relay up herself, writes the last forecast, records the 3401 tape, signs the book at 23:58. 00:01: NO CARRIER. She lights a candle. |
+| 1997–2026 | The disc sits in a drawer. Martin tells the simpler story for thirty years. |
+| 2026 | The disc image is found and put online. Martin is sent the link and writes his letter. You find the game. |
+
+## Why things happen (cause and effect)
+
+- **Why the game remembers you:** she wrote the station's log in 1997 because nobody kept one
+  of her. It's kindness and fear in the same feature, which is why it stays hidden until she
+  can explain it.
+- **Why saying her name crashes it:** her name was stripped from the build's strings; the
+  runtime has no way to broadcast it. Forcing it in breaks the program, and the crash dump is
+  the only place she could put the truth.
+- **Why the secrets are bugs and hidden doors:** she couldn't put her name on the game, so she
+  put herself in the parts nobody would edit: collision, colour values, timing, the sea
+  route's integer overflow.
+- **Why other players appear:** her online code survived in the copy and woke up when the copy
+  went online.
+- **Why the sentence is split 64 ways:** she couldn't finish it alone, and she wanted the last
+  thing in the game to need other people.
+- **Why the second visit is wrong and the third is mirrored:** "the other side" is her side of
+  the story: the version you only see when the world is turned round.
+- **Why the book comes and goes:** the copy is incomplete and decaying; what survives on any
+  given visit is partly luck. Each chapter is a piece of the record that made it through.
+- **Why the endings are about letting go:** she gets what she wanted (to be known) and then
+  chooses to stop holding on. The last action in the Relay ending is yours: turning the
+  light off.
+
+## Questions the story never answers
+
+Keep these open: in the game, in messages from the keeper, everywhere.
+
+- Is Edda alive? (Martin's letter "came back". That's all anyone knows.)
+- Did she ever see the game played by anyone outside the beta?
+- Who found the disc, and where?
+- What exactly happened between Edda and Martin after 1997?
+- Did Martin's letter ever reach her?
+
 ## What it's about
 
 - **Being forgotten.** Her fear isn't dying; it's the work outliving her name.
@@ -121,7 +280,7 @@ Only hashes of the answers ship to the browser; the sentence itself lives only o
 
 ## Rules for writing new material
 
-1. Edda never speaks "live". She speaks from 1997: recordings, notes, lines written for whoever comes.
+1. Edda never speaks "live". She speaks from 1997: recordings, notes, lines written for whoever comes. That goes for the keeper's messages too.
 2. She is never bitter for long. She is tired, funny and specific.
 3. Martin is not a monster. He made the story simpler and put himself at the centre of it.
 4. The scraped copy is never evil, just careless: "rights holder unknown".
