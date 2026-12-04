@@ -50,6 +50,7 @@ export function store(save) {
   } catch { /* storage full or blocked: the game still runs, it just forgets */ }
 }
 
-export function wipe() {
-  for (const k of Object.keys(localStorage)) if (k.startsWith('kelda.')) localStorage.removeItem(k);
+// `keep` lists keys to leave alone: starting over with a new operator keeps kelda.visits.
+export function wipe(keep = []) {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('kelda.') && !keep.includes(k)) localStorage.removeItem(k);
 }

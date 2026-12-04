@@ -2,6 +2,7 @@
 import { CONFESSION, UNINSTALL_ASK } from './data.js';
 import { CREDIT_LINES } from './data.js';
 import { wipe } from './save.js';
+import { rememberEnding } from './visits.js';
 import { hashStr, rng } from './engine.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,6 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export function recordEnding(G, id) {
   if (!G.save.endings.includes(id)) G.save.endings.push(id);
   G.persist();
+  if (G.mem) rememberEnding(G, id);
 }
 
 function creditsHtml(G, { withEdda }) {
@@ -79,6 +81,7 @@ Dumping operator memory...                       (this screen is part of the gam
 // 3. Credits Too Early: sign off on night 2. The credits stall and a name walks out of them.
 export function creditsTooEarly(G) {
   G.scene = 'ending';
+  recordEnding(G, 'early');
   const el = G.ui.panel(`<div class="roll stall"><div class="inner">${creditsHtml(G, { withEdda: true })}</div></div>`, 'card credits early');
   el.dataset.locked = '1';
   const inner = el.querySelector('.inner');

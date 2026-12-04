@@ -15,6 +15,7 @@ import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, insta
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding } from './endings.js';
 import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
+import { beginVisit, rollOdd, greeting, notePosition, touchVisit } from './visits.js';
 
 const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
@@ -65,6 +66,7 @@ const G = {
   flash: 0, tear: 0, rebuild: false, radioHeard: false, returnCount: 0, hudNote: '',
 };
 G.save = load() || defaultSave();
+beginVisit(G);
 G.input = new Input();
 G.input.bindTouchLook(canvas);
 G.audio = new Audio();
@@ -172,6 +174,8 @@ function startNight() {
   G.radioHeard = false;
   G.footprintsTonight = new Set();
   G.ui.subQueue.length = 0;
+  G.oddRadioDone = false;
+  rollOdd(G);
   const nd = nightData(G);
   G.draft = { word: null, text: '' };
   if (nd.prefill) G.draft = { ...nd.prefill, by: 'The forecast is already typed. You didn\'t type it.' };
@@ -184,6 +188,7 @@ function startNight() {
   G.say(`Night ${s.night}. 20:00. Weather tonight: ${s.weather}.`);
   if (s.night === 1 && !s.forecasts.length) G.say('Read the five instruments, write the forecast at the terminal, broadcast by midnight, then sleep.', 7);
   if (s.night === 5) G.say('The mast lamp is blinking. Slower than a fault. Faster than a storm.', 6);
+  for (const l of greeting(G)) G.say(l, 6);
   if (!touch) G.msg('Click the window to look around. Esc for the menu.');
 }
 
@@ -330,12 +335,14 @@ G.toTitle = () => {
   G.ui.title();
 };
 
-G.eraseAndRestart = () => {
+// "New operator" keeps the station's memory of you; "Forget me completely" doesn't.
+G.eraseAndRestart = (all = false) => {
   const steady = G.save.settings.steady;
-  wipe();
+  wipe(all ? [] : ['kelda.visits']);
   G.save = defaultSave();
   G.save.settings.steady = steady;
   G.persist();
+  beginVisit(G);
   G.toTitle();
 };
 
@@ -501,6 +508,8 @@ function updatePlay(dt) {
   if (G.level !== L || G.scene !== 'play') return;
   movePlayer(dt);
   placeCamera();
+  if (L.id === 'island' && G.body && !G.rebuild) notePosition(G, G.body.x, G.body.z);
+  else touchVisit(G);
   G.actLock = Math.max(0, G.actLock - dt);
   G.near = findNear();
   if (G.near && inp.pressed('act') && G.actLock <= 0) { G.near.act(G); G.actLock = 0.2; }
@@ -686,7 +695,7 @@ function installTouch() {
 // ------------------------------------------------------------------ tab switching
 const RETURNS = ['You left. The fog didn\'t.', 'Where did you go? I can\'t leave this tab.', 'Welcome back. I kept the kettle on.', 'You were gone for a while. I counted.'];
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { G.leftAt = performance.now(); return; }
+  if (document.hidden) { G.leftAt = performance.now(); touchVisit(G, true); return; }
   if (G.scene === 'play' && G.save.night >= 3 && G.leftAt) G.say('[the second voice] ' + RETURNS[G.returnCount++ % RETURNS.length], 5);
 });
 

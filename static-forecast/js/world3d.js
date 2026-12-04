@@ -8,6 +8,7 @@ import { morseLampAt } from './browser.js';
 import { terrain, grass, pines, ridges, water, halo, smoke, fbm, setWind } from './nature.js';
 import { slot, instancedSlot } from './assets.js';
 import { NIGHTS, NOTES, CREDIT_LINES } from './data.js';
+import { sawOdd, bookLines, lanternLine, RADIO_ODD } from './visits.js';
 
 const PI = Math.PI, D2R = PI / 180;
 export const yawFor = (bearing) => -bearing * D2R;
@@ -125,6 +126,9 @@ export function island(G) {
   if (s.settings.fogDistance === 'near') fogR -= 6;
   L.fogR = fogR;
   const plankLoose = night >= 2 && !rebuild;
+  // tonight's footprints that aren't yours, when they're here: the grass is trodden flat along them
+  const trailB = !rebuild && G.odd && G.odd.has('prints') ? (nd.wind % 360) * D2R : null;
+  const onTrail = (x, z) => trailB !== null && x * Math.sin(trailB) - z * Math.cos(trailB) > 5.5 && Math.abs(x * Math.cos(trailB) + z * Math.sin(trailB)) < 0.45;
   const hillAt = (x, z) => { const d = Math.hypot(x - 11, z + 7); return d < 7 ? 0.9 * smooth(1 - d / 7) : 0; };
   // gentle lumps in the turf, kept flat around the hut, the instruments and the mast
   const lumps = (x, z, r) => {
@@ -178,7 +182,7 @@ export function island(G) {
   // grass and heather
   {
     const r = rng(31), pts = [];
-    const clear = (x, z) => (Math.abs(x) < 4.4 && Math.abs(z) < 3.4) || (x < -15 && Math.abs(z) < 2.2) || Math.hypot(x + 7, z - 5) < 0.7 || Math.hypot(x + 4.5, z - 7) < 0.5 || Math.hypot(x - 5.5, z + 1.1) < 1.1 || (Math.abs(x) < 0.8 && z > 2.8 && z < 5.5);
+    const clear = (x, z) => (Math.abs(x) < 4.4 && Math.abs(z) < 3.4) || (x < -15 && Math.abs(z) < 2.2) || Math.hypot(x + 7, z - 5) < 0.7 || Math.hypot(x + 4.5, z - 7) < 0.5 || Math.hypot(x - 5.5, z + 1.1) < 1.1 || (Math.abs(x) < 0.8 && z > 2.8 && z < 5.5) || onTrail(x, z);
     const gc = snow ? '#c8d0c8' : rebuild ? '#b080c0' : mix(C.grass, '#c8c080', 0.25);
     const hc = snow ? '#d0d0d8' : '#8a5a7a';
     for (let i = 0; i < 9000; i++) {
@@ -237,16 +241,17 @@ export function island(G) {
   for (let x = -3.5; x <= 3.5; x += 1.75) add(L, block(x, 2.45, 0, 0.14, 0.15, 5.6, '#4a3424'));
   add(L, block(0, 0.001, 0, 7.6, 0.04, 5.6, '#7a5a40'));
   for (const sd of [-1, 1]) { const r = box(8.8, 0.15, 3.6, C.roof); r.position.set(0, 3.15, sd * 1.6); r.rotation.x = sd * 0.32; add(L, r); }
-  add(L, block(0, 2.1, -0.02, 1.3, 0.02, 0.1, '#ffdd99', { emissive: '#ffaa55' })).position.z = 3.02;
+  const doorStrip = add(L, block(0, 2.1, -0.02, 1.3, 0.02, 0.1, '#ffdd99', { emissive: '#ffaa55' })); doorStrip.position.z = 3.02;
   const win = add(L, box(0.05, 0.8, 1.2, '#ffc070', { emissive: '#ff9a40', ei: 0.8 })); win.position.set(4.01, 1.5, -0.5);
   // chimney over the stove
   add(L, block(-3.3, 2.7, -2.3, 0.45, 1.3, 0.45, '#7a6a5a')); add(L, block(-3.3, 4.0, -2.3, 0.55, 0.1, 0.55, '#5a4a3a'));
   toSlot(L, mk, 'hut');
   L.smoke = add(L, smoke(mix(hor, '#d0c8c0', 0.6))); L.smoke.position.set(-3.3, 4.1, -2.3);
-  add(L, halo('#ffb060', 1.6, 0.55)).position.set(0, 2.18, 3.15);
-  add(L, halo('#ff9a40', 2.2, 0.35)).position.set(4.15, 1.5, -0.5);
+  const doorHalo = add(L, halo('#ffb060', 1.6, 0.55)); doorHalo.position.set(0, 2.18, 3.15);
+  const winHalo = add(L, halo('#ff9a40', 2.2, 0.35)); winHalo.position.set(4.15, 1.5, -0.5);
   L.lampIn = light(L, '#ffa050', 2.2, 7, 1.4, 1.6, -2.0);
-  light(L, '#ffb070', 1.2, 6, 0, 2.3, 3.7);
+  const doorLight = light(L, '#ffb070', 1.2, 6, 0, 2.3, 3.7);
+  L.hutLights = { doorHalo, winHalo, doorLight, win, doorStrip };
   // barometer
   mk = mark(L);
   const baro = new THREE.Group();
@@ -292,6 +297,65 @@ export function island(G) {
   thing(L, [2.6, 0.75, -2.9], [3.6, 1.3, -2.0], 'Listen to the radio', (g) => g.useRadio());
   // the second operator, when there are two
   L.ghost = figure('#8a9ab8', 0.38); L.ghost.position.set(1.2, -0.3, -1.65); L.ghost.rotation.y = PI; add(L, L.ghost);
+
+  // ---- what the station remembers, and what is only sometimes here (visits.js)
+  const odd = (!rebuild && G.odd) || new Set(), visit = G.visit || {};
+  // the visitors' book, always on the desk
+  add(L, block(1.85, 0.75, -2.35, 0.3, 0.05, 0.22, '#5a2a20'));
+  add(L, block(1.85, 0.801, -2.35, 0.27, 0.005, 0.2, '#e8dfc8'));
+  thing(L, [1.6, 0.7, -2.6], [2.15, 1.0, -2.05], 'Read the visitors\' book', (g) => g.ui.card({ title: 'Visitors\' book', lines: bookLines(g), cls: 'mono' }), () => !rebuild);
+  // where you were standing when you left last time
+  if (visit.fresh && visit.prevPos && !rebuild && Math.hypot(visit.prevPos.x, visit.prevPos.z) < fogR - 2) {
+    const { x: lx, z: lz } = visit.prevPos, ly = L.heightAt(lx, lz);
+    add(L, block(lx, ly, lz, 0.16, 0.05, 0.16, '#2a2a2a')); add(L, block(lx, ly + 0.05, lz, 0.12, 0.2, 0.12, '#ffd890', { emissive: '#ffb050' }));
+    add(L, block(lx, ly + 0.25, lz, 0.16, 0.04, 0.16, '#2a2a2a'));
+    add(L, halo('#ffc070', 1.4, 0.5)).position.set(lx, ly + 0.17, lz);
+    light(L, '#ffb060', 1.6, 6, lx, ly + 0.5, lz);
+    thing(L, [lx - 0.5, ly - 0.2, lz - 0.5], [lx + 0.5, ly + 0.6, lz + 0.5], 'A lamp on the ground', (g) => g.ui.card({ title: 'A lamp', lines: lanternLine(g) }));
+  }
+  // a second mug, still warm
+  if (odd.has('mug')) {
+    add(L, block(0.35, 0.75, -2.22, 0.09, 0.1, 0.09, '#d8d0c0'));
+    add(L, halo('#ffffff', 0.25, 0.12)).position.set(0.35, 0.95, -2.22);
+    thing(L, [0.15, 0.7, -2.45], [0.5, 1.0, -2.0], 'A mug', (g) => {
+      sawOdd(g, 'mug');
+      const lines = ['Tea. Still warm. There\'s nobody else on the island.'];
+      if ((g.mem.seen.mug || 0) > 2) lines.push('Milk, no sugar. Somebody has learned how you take it.');
+      g.ui.card({ title: 'A second mug', lines });
+    });
+  }
+  // somebody standing at the end of the dock, looking out. Gone when you get close.
+  if (odd.has('figure')) {
+    L.oddFigure = figure('#2e3440', 0.92); L.oddFigure.position.set(-35.2, 0, 0.3); L.oddFigure.rotation.y = -PI / 2; add(L, L.oddFigure);
+  }
+  // footprints that aren't yours, from the hut out into the fog on tonight's bearing
+  if (odd.has('prints')) {
+    const b = (nd.wind % 360) * D2R, dx = Math.sin(b), dz = -Math.cos(b), px = Math.cos(b), pz = Math.sin(b);
+    const n = Math.floor((fogR - 7) / 0.7);
+    const fp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 8), new THREE.MeshBasicMaterial({ color: '#1a1c22', transparent: true, opacity: 0.45, depthWrite: false }), n);
+    // each print lies flat (rotated about X), then turns to face along the bearing (about Y)
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -b, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-PI / 2, 0, 0)));
+    let i = 0;
+    for (; i < n; i++) {
+      const d = 6 + i * 0.7, side = i % 2 ? 0.14 : -0.14;
+      const x = dx * d + px * side, z = dz * d + pz * side;
+      if (L.heightAt(x, z) < -1.05) break; // not under the sea
+      m4.compose(new THREE.Vector3(x, L.heightAt(x, z) + 0.04, z), q, new THREE.Vector3(0.12, 0.27, 1));
+      fp.setMatrixAt(i, m4);
+    }
+    fp.count = i;
+    fp.userData.noShadow = true; add(L, fp);
+    L.oddPrints = { dx, dz };
+  }
+  // the hut is dark when you arrive, and the lamp comes on as you reach the door
+  if (odd.has('dark')) {
+    const h = L.hutLights;
+    h.saved = [L.lampIn.intensity, h.doorLight.intensity];
+    L.lampIn.intensity = 0; h.doorLight.intensity = 0; h.doorHalo.visible = false; h.winHalo.visible = false;
+    h.win.material.emissiveIntensity = 0; h.doorStrip.visible = false;
+    L.hutDark = true;
+  }
+  L.age = 0;
 
   // ---- outside instruments
   const sv = new THREE.Group();
@@ -358,6 +422,7 @@ export function island(G) {
       const c = screenTex(lines); L.screenCanvas.getContext('2d').drawImage(c, 0, 0); L.screen.material.map.needsUpdate = true;
     }
     if (!p) return;
+    if (g.scene === 'play') tickOdd(g, L, p, dt, night);
     // climbing past the top of the mast, on a clear night
     if (p.climb) {
       const cap = g.save.weather === 'Clear' && !rebuild ? mb + 17 : mb + 12.6;
@@ -386,6 +451,35 @@ export function island(G) {
     if (p.onGround) g.footprint(p.x, p.z);
   };
   return L;
+}
+
+// The uncertain things on the island, as you get near them.
+function tickOdd(g, L, p, dt, night) {
+  L.age += dt;
+  if (L.oddFigure && L.oddFigure.visible) {
+    const d = Math.hypot(p.x - L.oddFigure.position.x, p.z - L.oddFigure.position.z);
+    if (d < 17) {
+      L.oddFigure.visible = false; sawOdd(g, 'figure');
+      if ((g.mem.seen.figure || 0) === 1) g.say('There was someone at the end of the dock. There isn\'t now.', 5);
+    }
+  }
+  if (L.oddPrints && !L.oddPrints.seen) {
+    const along = p.x * L.oddPrints.dx + p.z * L.oddPrints.dz, off = Math.abs(p.x * L.oddPrints.dz - p.z * L.oddPrints.dx);
+    if (along > 6 && off < 1.5) { L.oddPrints.seen = true; sawOdd(g, 'prints'); g.say('Footprints. Smaller than yours. They go straight into the fog and don\'t come back.', 6); }
+  }
+  if (L.hutDark && Math.hypot(p.x, p.z - 3.4) < 4.5) {
+    L.hutDark = false; sawOdd(g, 'dark');
+    const h = L.hutLights;
+    L.lampIn.intensity = h.saved[0]; h.doorLight.intensity = h.saved[1]; h.doorHalo.visible = true; h.winHalo.visible = true; h.win.material.emissiveIntensity = 0.8; h.doorStrip.visible = true;
+    g.audio.blip(120, 0.08, 'sine', 0.04);
+    g.say('The lamp comes on before you reach for it.', 4);
+  }
+  if (g.odd && g.odd.has('radio') && !g.oddRadioDone && !g.broadcastSent && L.age > (g.visit ? g.visit.radioAt : 90)) {
+    g.oddRadioDone = true; sawOdd(g, 'radio');
+    const i = ((g.mem.seen.radio || 1) - 1 + night) % RADIO_ODD.length;
+    g.audio.blip(90, 0.4, 'sawtooth', 0.02);
+    g.say(RADIO_ODD[i], 6);
+  }
 }
 
 // ================================================================== the Fog Gap

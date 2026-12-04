@@ -55,6 +55,10 @@ Touch devices get on-screen buttons and drag-to-look.
 - Location is never requested. "Real fog" is decided by the server, from the island's own
   coordinates, never yours.
 - Erasing data only touches this game's `kelda.*` keys in localStorage.
+- The station remembers your visits (`kelda.visits`: dates, operator IDs, where you stood),
+  only in your browser. **New operator** keeps that memory; **New operator → Forget me
+  completely** clears it, and so does the Uninstall ending. With the Memory setting off,
+  nothing new is written.
 
 ## What lives where
 
@@ -74,6 +78,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | `tidewater.js` | TIDEWATER, the fishing game hidden in the half-built station (2D, on the terminal) |
 | `levels.js` | Below the Page (2D, on its own canvas under the game window) |
 | `lost404.js` | The playable 404 page (2D: the words are platforms) |
+| `visits.js` | What the station remembers between visits, and which uncertain things are on the island this visit |
 | `browser.js` | Tab title, Morse favicon, console, clipboard, print logbook, page takeover |
 | `data.js`, `save.js`, `audio.js`, `engine.js` | Content, saves, synthesised sound, input and 2D helpers |
 
@@ -127,6 +132,16 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 - **The sky colours** of the five nights, read as ASCII, are the Halyard archive password.
 - **The Morse lamp** on night 5 gives coordinates. Row there with the oars; keep rowing until
   the position overflows; retrace your nights on the Mirrored Island to reach your desk.
+- **She remembers you.** Every visit is written in the visitors' book on the desk, in ink, with
+  her pencilled entries in the gaps between. A lamp marks where you were standing when you
+  last left. Coming back, she says how long you were gone and mentions how your last ending
+  went. Starting over as a new operator doesn't fool her ("New number, same hands"). The title
+  screen shows your last login. Visits 7 and 13, and 14 November, get their own lines.
+- **Things that are only sometimes there,** rolled once per visit and per night, and rarer each
+  time you've seen them: a figure at the end of the dock that's gone when you get close; a
+  second mug of tea on the desk; small footprints from the hut into the fog on that night's
+  bearing (a hint to the Fog Gap); the hut dark until you reach the door; the radio speaking
+  by itself. `?dev&odd=all` forces them all on.
 - **Endings:** Final Broadcast (any honest forecast on night 5), Fatal Exception (say her
   name on night 5), Credits Too Early (sign off permanently on night 2), Lost Page 404 (fall
   off the bottom of the page below the game), Uninstall (climb the credits to her name),

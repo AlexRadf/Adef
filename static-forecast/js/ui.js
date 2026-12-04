@@ -1,6 +1,7 @@
 // DOM overlays: cards, the forecast terminal, menus, settings (and what's past the end of them),
 // the title screen, the photosensitivity warning, subtitles and the HUD.
 import { WORDS, NIGHTS, RECOVERED } from './data.js';
+import { lastLogin } from './visits.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -165,13 +166,14 @@ export class UI {
         <button class="settings">Settings</button>
         <button class="erase">New operator</button>
       </div>
+      ${lastLogin(G) ? `<p class="small mono login">${esc(lastLogin(G))}</p>` : ''}
       <p class="small">Operator ${esc(s.opId)} · Click to look · WASD walk · Space jump · E use · Esc menu · M mute</p>${seen}`, 'title' + (corrupt && !s.settings.steady ? ' glitchy' : ''));
     el.dataset.locked = '1';
     el.querySelector('.go').addEventListener('click', () => { this.close(el); G.audio.start(); G.beginNight(); });
     el.querySelector('.settings').addEventListener('click', () => this.settings());
     el.querySelector('.erase').addEventListener('click', async () => {
-      const ok = await this.card({ title: 'New operator', lines: ['This clears your saved nights and gives you a new operator ID. Only this game\'s data is touched.'], buttons: [{ label: 'Clear and start over', value: true }, { label: 'Cancel', value: false }] });
-      if (ok) G.eraseAndRestart();
+      const ok = await this.card({ title: 'New operator', lines: ['This clears your saved nights and gives you a new operator ID. Only this game\'s data is touched.', 'Forgetting you completely also clears what the station remembers about your visits.'], buttons: [{ label: 'Clear and start over', value: 'new' }, { label: 'Forget me completely', value: 'all' }, { label: 'Cancel', value: false }] });
+      if (ok) G.eraseAndRestart(ok === 'all');
     });
     const rec = el.querySelector('.recover');
     if (rec) rec.addEventListener('click', async () => {
