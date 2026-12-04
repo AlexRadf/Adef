@@ -15,7 +15,7 @@ import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, insta
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding } from './endings.js';
 import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
-import { beginVisit, rollOdd, greeting, notePosition, touchVisit } from './visits.js';
+import { beginVisit, rollOdd, greeting, notePosition, touchVisit, sawOdd, K3401 } from './visits.js';
 
 const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
@@ -189,6 +189,7 @@ function startNight() {
   if (s.night === 1 && !s.forecasts.length) G.say('Read the five instruments, write the forecast at the terminal, broadcast by midnight, then sleep.', 7);
   if (s.night === 5) G.say('The mast lamp is blinking. Slower than a fault. Faster than a storm.', 6);
   for (const l of greeting(G)) G.say(l, 6);
+  if (G.visit && G.visit.phase === 'mirror') sawOdd(G, 'mirror');
   if (!touch) G.msg('Click the window to look around. Esc for the menu.');
 }
 
@@ -221,6 +222,11 @@ G.useRadio = async () => {
       const f = await G.ui.prompt({ title: 'Tune the radio', text: 'Frequency, in kHz.', placeholder: '1000' });
       if (f === null) return;
       const n = parseInt(f, 10);
+      if (n === 3401) {
+        sawOdd(G, 'k3401'); G.save.flags.k3401 = true; G.persist();
+        await G.ui.card({ title: '3401 kHz', lines: K3401 });
+        return;
+      }
       if (n === TUNE) { G.tunedFreq = 1040; G.go('radio', { msg: 'The signal opens up and you fall into it. Inside, the waveform is the ground. Q and R retune it.' }); }
       else G.msg(`${isNaN(n) ? '...' : n + ' kHz'}: static.`);
       return;
@@ -351,9 +357,12 @@ function inBox(p, b, pad = 0) {
   return p.x + p.hw > b.min[0] - pad && p.x - p.hw < b.max[0] + pad && p.y + p.h > b.min[1] && p.y < b.max[1] && p.z + p.hw > b.min[2] - pad && p.z - p.hw < b.max[2] + pad;
 }
 
+// On a mirrored visit the picture is flipped, so left and right are flipped with it: the
+// controls feel normal and the world is the other way round. The compass isn't fooled.
+G.mirrored = () => !!(G.visit && G.visit.phase === 'mirror' && !G.rebuild && ['play', 'title'].includes(G.scene) && G.level && G.level.id !== 'mirror' && !G.level.external);
 function look(dt) {
   const L = G.level, inp = G.input;
-  const inv = (L && L.gdir < 0 ? -1 : 1) * (L && L.reverse ? -1 : 1);
+  const inv = (L && L.gdir < 0 ? -1 : 1) * (L && L.reverse ? -1 : 1) * (G.mirrored() ? -1 : 1);
   const [dx, dy] = inp.takeMouse();
   G.yaw -= dx * 0.0022 * inv;
   G.pitch = clamp(G.pitch - dy * 0.0022 * (L && L.gdir < 0 ? -1 : 1), -1.45, 1.45);
@@ -363,7 +372,7 @@ function look(dt) {
 function movePlayer(dt) {
   const L = G.level, inp = G.input, p = G.body, gd = L.gdir || 1;
   const fw = (inp.is('fwd') ? 1 : 0) - (inp.is('back') ? 1 : 0);
-  const st = ((inp.is('sright') ? 1 : 0) - (inp.is('sleft') ? 1 : 0)) * (gd < 0 ? -1 : 1) * (L.reverse ? -1 : 1);
+  const st = ((inp.is('sright') ? 1 : 0) - (inp.is('sleft') ? 1 : 0)) * (gd < 0 ? -1 : 1) * (L.reverse ? -1 : 1) * (G.mirrored() ? -1 : 1);
   const sy = Math.sin(G.yaw), cy = Math.cos(G.yaw);
   const f = [-sy, -cy], r = [cy, -sy];
 
@@ -427,7 +436,7 @@ function startSail() {
   G.scene = 'sail';
   const L = G.level;
   G.sail = { pos: 32000, speed: 0, jitter: 0, x: -37.6 };
-  G.body = makeBody(-37.6, -1.0, 1.7);
+  G.body = makeBody(-37.6, -1.0, L.boat.position.z);
   G.yaw = yawFor(270); G.pitch = 0;
   L.boat.position.x = -37.6;
   G.say('Hold W to row into the fog. Watch the position counter.', 5);
@@ -633,7 +642,7 @@ function render(dt) {
   }
   G.flash = Math.max(0, G.flash - dt);
   G.tear = Math.max(0, G.tear - dt);
-  canvas.style.transform = G.tear > 0 ? `translateX(${(Math.random() - 0.5) * 14}px) skewX(${(Math.random() - 0.5) * 4}deg)` : '';
+  canvas.style.transform = (G.mirrored() ? 'scaleX(-1) ' : '') + (G.tear > 0 ? `translateX(${(Math.random() - 0.5) * 14}px) skewX(${(Math.random() - 0.5) * 4}deg)` : '');
 }
 
 let last = performance.now();

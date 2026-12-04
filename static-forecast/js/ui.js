@@ -1,7 +1,7 @@
 // DOM overlays: cards, the forecast terminal, menus, settings (and what's past the end of them),
 // the title screen, the photosensitivity warning, subtitles and the HUD.
 import { WORDS, NIGHTS, RECOVERED } from './data.js';
-import { lastLogin } from './visits.js';
+import { lastLogin, odditiesSeen, ODDITIES } from './visits.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -157,7 +157,9 @@ export class UI {
     const G = this.G, s = G.save;
     const corrupt = s.corrupted;
     const label = s.flags.finalDone ? 'Night 5, again' : s.night > 1 || s.forecasts.length ? `Continue — night ${s.night}` : 'Begin the first night';
-    const seen = s.endings.length ? `<p class="small">Endings: ${s.endings.length} of 6</p>` : '';
+    const odd = G.mem ? odditiesSeen(G) : 0;
+    const seen = [s.endings.length ? `Endings: ${s.endings.length} of 6` : '', odd ? `Oddities: ${odd} of ${ODDITIES.length}` : ''].filter(Boolean);
+    const seenHtml = seen.length ? `<p class="small">${seen.join(' · ')}</p>` : '';
     const el = this.panel(`<h1 class="${corrupt ? 'corrupt' : ''}" data-text="STATIC FORECAST">${corrupt ? 'ST&#x2591;TIC F&#x2593;RECAST' : 'STATIC FORECAST'}</h1>
       <p class="sub">Kelda Rock Automated Weather Station · 1994</p>
       <div class="col">
@@ -167,7 +169,7 @@ export class UI {
         <button class="erase">New operator</button>
       </div>
       ${lastLogin(G) ? `<p class="small mono login">${esc(lastLogin(G))}</p>` : ''}
-      <p class="small">Operator ${esc(s.opId)} · Click to look · WASD walk · Space jump · E use · Esc menu · M mute</p>${seen}`, 'title' + (corrupt && !s.settings.steady ? ' glitchy' : ''));
+      <p class="small">Operator ${esc(s.opId)} · Click to look · WASD walk · Space jump · E use · Esc menu · M mute</p>${seenHtml}`, 'title' + (corrupt && !s.settings.steady ? ' glitchy' : ''));
     el.dataset.locked = '1';
     el.querySelector('.go').addEventListener('click', () => { this.close(el); G.audio.start(); G.beginNight(); });
     el.querySelector('.settings').addEventListener('click', () => this.settings());

@@ -8,7 +8,7 @@ import { morseLampAt } from './browser.js';
 import { terrain, grass, pines, ridges, water, halo, smoke, fbm, setWind } from './nature.js';
 import { slot, instancedSlot } from './assets.js';
 import { NIGHTS, NOTES, CREDIT_LINES } from './data.js';
-import { sawOdd, bookLines, lanternLine, RADIO_ODD } from './visits.js';
+import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401 } from './visits.js';
 
 const PI = Math.PI, D2R = PI / 180;
 export const yawFor = (bearing) => -bearing * D2R;
@@ -105,6 +105,8 @@ const NIGHT_LOOK = [
 
 export function island(G) {
   const s = G.save, night = s.night, wx = s.weather, nd = nightData(G), rebuild = !!G.rebuild;
+  // the second visit: a few small things the wrong way round, as a clue to the third
+  const phase = rebuild || !G.visit ? null : G.visit.phase, swapped = phase === 'swapped';
   const top = rebuild ? '#3a2050' : hex(nd.sky);
   const hor = rebuild ? '#c05080' : HORIZON[night - 1];
   const L = base('island', {
@@ -229,8 +231,9 @@ export function island(G) {
   const seat = block(0, 0.3, 0, 0.3, 0.1, 1.0, '#7a5a3a'); boatSlot.add(seat);
   L.oars = new THREE.Group(); slot(L.oars, 'oars').add(block(-0.3, 0.45, 0.6, 1.8, 0.05, 0.08, '#c9a26a'), block(-0.3, 0.45, -0.6, 1.8, 0.05, 0.08, '#c9a26a'));
   L.oars.visible = !!s.flags.quiet; L.boat.add(L.oars);
-  L.boat.position.set(-37.6, -1.25, 1.7); add(L, L.boat);
-  thing(L, [-37, -0.5, 0.2], [-35, 1.5, 3.2], 'Boat', (g) => g.useBoat(), () => !rebuild);
+  const bz = swapped ? -1.7 : 1.7; // the wrong side of the dock, on the second visit
+  L.boat.position.set(-37.6, -1.25, bz); add(L, L.boat);
+  thing(L, [-37, -0.5, bz - 1.5], [-35, 1.5, bz + 1.5], 'Boat', (g) => g.useBoat(), () => !rebuild);
 
   // ---- the station hut
   mk = mark(L);
@@ -355,6 +358,54 @@ export function island(G) {
     h.win.material.emissiveIntensity = 0; h.doorStrip.visible = false;
     L.hutDark = true;
   }
+  // scratches in the doorframe, one for each visit
+  {
+    const n = Math.min(visitNo(G), 25), c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d'); g.strokeStyle = 'rgba(40,24,14,0.85)'; g.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      const grp = Math.floor(i / 5), k = i % 5, ox = 4 + (grp % 3) * 20, oy = 6 + Math.floor(grp / 3) * 22;
+      g.beginPath();
+      if (k < 4) { g.moveTo(ox + k * 4, oy); g.lineTo(ox + k * 4 + 1, oy + 16); } else { g.moveTo(ox - 2, oy + 12); g.lineTo(ox + 15, oy + 3); }
+      g.stroke();
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
+    m.position.set(0.88, 1.15, 3.012); add(L, m);
+    if (!rebuild) thing(L, [0.65, 0.9, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
+  }
+  // a note on the back of the hut in mirror writing, from the second visit on.
+  // It only reads properly when the world has turned round.
+  if (!rebuild && visitNo(G) >= 2) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+    const g = c.getContext('2d'); g.fillStyle = '#e8dfc8'; g.fillRect(0, 0, 256, 192);
+    g.translate(256, 0); g.scale(-1, 1);
+    g.fillStyle = '#3a3050'; g.textAlign = 'center'; g.font = 'italic bold 40px Georgia, serif';
+    g.fillText('tune', 128, 56); g.font = 'italic bold 62px Georgia, serif'; g.fillText('3401', 128, 126); g.font = 'italic 28px Georgia, serif'; g.fillText('— E.', 150, 172);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), new THREE.MeshBasicMaterial({ map: canvasTex(c) }));
+    m.position.set(1.6, 1.55, -3.03); m.rotation.y = PI; add(L, m);
+    thing(L, [1.2, 1.2, -3.5], [2.0, 1.9, -2.95], 'A note on the back wall', (g) => {
+      if (phase === 'mirror') { sawOdd(g, 'backwards'); g.ui.card({ title: 'The note on the back wall', lines: [NOTE_3401] }); }
+      else g.ui.card({ title: 'The note on the back wall', lines: ['The writing is backwards. From this side of things you can\'t quite make it out.'] });
+    });
+  }
+  // someone in the window, seen from outside. Never there when you go in.
+  if (odd.has('window')) {
+    // a head and shoulders against the lit glass
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d'); g.fillStyle = '#16100c';
+    g.beginPath(); g.ellipse(30, 24, 9, 11, 0, 0, PI * 2); g.fill();
+    g.beginPath(); g.moveTo(8, 64); g.quadraticCurveTo(10, 38, 30, 37); g.quadraticCurveTo(50, 38, 54, 64); g.fill();
+    L.winFigure = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
+    L.winFigure.position.set(4.04, 1.5, -0.45); L.winFigure.rotation.y = PI / 2; L.winFigure.userData.noShadow = true; add(L, L.winFigure);
+  }
+  // a light out at sea, west-north-west, where the chart shows nothing
+  if (odd.has('sealight')) {
+    const b = 290 * D2R, d = 58;
+    // a solid core, so the fog pass sees how far away it is, and a glow round it
+    L.seaLight = add(L, halo('#ffe8a0', 8, 0.9)); L.seaLight.position.set(Math.sin(b) * d, 1.4, -Math.cos(b) * d);
+    L.seaCore = add(L, new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff4c0' })));
+    L.seaCore.position.copy(L.seaLight.position); L.seaCore.userData.noShadow = true;
+    L.seaLightT = 0;
+  }
   L.age = 0;
 
   // ---- outside instruments
@@ -406,10 +457,11 @@ export function island(G) {
 
   L.update = (g, dt) => {
     const p = g.body, t = g.time;
-    L.cups.rotation.y += dt * (night === 4 ? -9 : 2 + nd.knots / 8);
+    L.cups.rotation.y += dt * (night === 4 ? -9 : 2 + nd.knots / 8) * (swapped ? -1 : 1);
     const on = night === 5 ? morseLampAt(t) : Math.floor(t) % 4 === 0;
     L.lamp.material.emissiveIntensity = on ? 2 : 0; L.lampLight.intensity = on ? 12 : 0; L.lampHalo.material.opacity = on ? 0.9 : 0;
-    L.smoke.tick(dt, Math.sin((nd.wind + 180) * D2R) * 0.5, -Math.cos((nd.wind + 180) * D2R) * 0.5);
+    const sw = swapped ? -0.5 : 0.5; // on the second visit the smoke drifts into the wind
+    L.smoke.tick(dt, Math.sin((nd.wind + 180) * D2R) * sw, -Math.cos((nd.wind + 180) * D2R) * sw);
     L.boat.position.y = -1.25 + Math.sin(t * 1.3) * 0.05; L.boat.rotation.z = Math.sin(t * 0.9) * 0.04;
     L.oars.visible = !!g.save.flags.quiet;
     L.ghost.visible = g.save.settings.operators === 2 && !g.broadcastSent;
@@ -418,7 +470,7 @@ export function island(G) {
     if (key !== L.screenKey) {
       L.screenKey = key;
       const last = g.save.forecasts[g.save.forecasts.length - 1];
-      const lines = g.broadcastSent ? ['KELDA ROCK AWS', `NIGHT ${night}`, 'SENT 00:00', `${last ? last.word.toUpperCase() : ''}`] : ['KELDA ROCK AWS', `NIGHT ${rebuild ? '?' : night}`, 'FORECAST DUE 00:00', Math.floor(t * 2) % 2 ? '>_' : '>'];
+      const lines = g.broadcastSent ? ['KELDA ROCK AWS', `NIGHT ${night}`, 'SENT 00:00', `${last ? last.word.toUpperCase() : ''}`] : ['KELDA ROCK AWS', `NIGHT ${rebuild ? '?' : night}`, swapped ? '00:00 EUD TSACEROF' : 'FORECAST DUE 00:00', Math.floor(t * 2) % 2 ? '>_' : '>'];
       const c = screenTex(lines); L.screenCanvas.getContext('2d').drawImage(c, 0, 0); L.screen.material.map.needsUpdate = true;
     }
     if (!p) return;
@@ -456,6 +508,23 @@ export function island(G) {
 // The uncertain things on the island, as you get near them.
 function tickOdd(g, L, p, dt, night) {
   L.age += dt;
+  if (g.visit && g.visit.phase === 'swapped' && !L.swapSeen && L.age > 25) { L.swapSeen = true; sawOdd(g, 'swapped'); }
+  // only there while you're well away from the hut; once you've seen it and come back, gone
+  if (L.winFigure && !L.winGone) {
+    const d = Math.hypot(p.x, p.z);
+    L.winFigure.visible = d > 8;
+    if (p.x > 6 && d > 8 && d < 30) L.winLooked = true;
+    if (d < 6.5 && L.winLooked) { L.winGone = true; L.winFigure.visible = false; sawOdd(g, 'window'); g.say('Nobody in the hut. The radio is warm, as if someone just switched it off.', 5); }
+  }
+  if (L.seaLight) {
+    const lit = Math.sin(L.age * 1.1) > 0.2;
+    L.seaLight.material.opacity = lit ? 0.9 : 0; L.seaCore.visible = lit;
+    const diff = Math.abs(((g.bearing() - 290 + 540) % 360) - 180);
+    if (!L.seaLightSeen && diff < 14 && Math.hypot(p.x, p.z) > 8) {
+      L.seaLightT += dt;
+      if (L.seaLightT > 1.5) { L.seaLightSeen = true; sawOdd(g, 'sealight'); g.say('A light out at sea, west-north-west. The chart shows nothing out there.', 6); }
+    }
+  }
   if (L.oddFigure && L.oddFigure.visible) {
     const d = Math.hypot(p.x - L.oddFigure.position.x, p.z - L.oddFigure.position.z);
     if (d < 17) {

@@ -36,7 +36,22 @@ const ODD = [
   { id: 'prints', p: 0.3, when: (G) => G.save.night >= 2 || G.mem.count >= 2 },
   { id: 'radio', p: 0.3, when: (G) => G.save.night >= 2 },
   { id: 'dark', p: 0.18, when: (G) => G.mem.count >= 3 },
+  { id: 'window', p: 0.25, when: (G) => G.save.night >= 2 },
+  { id: 'sealight', p: 0.22, when: (G) => G.save.night >= 3 || G.save.flags.quiet },
 ];
+
+// Everything the title screen counts as an oddity: the rolled ones, plus the visit-shaped
+// ones (the wrong-way-round second visit, the mirrored third, the note that only reads
+// in the mirror, and what's on 3401 kHz).
+export const ODDITIES = [...ODD.map((o) => o.id), 'swapped', 'mirror', 'backwards', 'k3401'];
+export const odditiesSeen = (G) => ODDITIES.filter((id) => (G.mem.seen[id] || 0) > 0).length;
+
+// Which visit this is, for the visit-shaped things. ?dev&visit=3 pretends.
+export function visitNo(G) {
+  const q = new URLSearchParams(location.search);
+  if (q.has('dev') && q.get('visit')) return Number(q.get('visit')) || 1;
+  return G.mem.count;
+}
 
 export function beginVisit(G) {
   const m = G.mem = loadVisits();
@@ -54,6 +69,10 @@ export function beginVisit(G) {
     radioAt: 40 + (hashStr(op + m.count) % 120),
     lastEnding: m.endings[m.endings.length - 1] || null,
   };
+  // the second visit is slightly wrong; the third is the other way round; after that the
+  // mirror comes back now and then
+  const n = visitNo(G);
+  G.visit.phase = n === 2 ? 'swapped' : n === 3 ? 'mirror' : n > 3 && rng(hashStr(op + '|mirror|' + n))() < 0.12 ? 'mirror' : null;
   if (fresh) {
     m.count += 1;
     m.start = now;
@@ -130,7 +149,7 @@ const ENDING_ECHO = {
 export function greeting(G) {
   const v = G.visit, m = G.mem;
   if (!v || v.greeted || G.save.settings.memory === false || G.rebuild) return [];
-  if (!v.newOp && (!v.fresh || m.count < 2)) return [];
+  if (!v.newOp && (!v.fresh || visitNo(G) < 2)) return [];
   v.greeted = true;
   const out = [];
   const voice = (t) => out.push('[the second voice] ' + t);
@@ -140,6 +159,8 @@ export function greeting(G) {
   else if (v.gap < 14 * DAY) voice(`${days(v.gap)} days. I wrote the forecasts anyway.`);
   else voice(`${days(v.gap)} days. I'd started to think that was the last of you.`);
   if (v.lastEnding && ENDING_ECHO[v.lastEnding] && m.count > 2) voice(ENDING_ECHO[v.lastEnding]);
+  if (v.phase === 'swapped') out.push('Something about the island is the wrong way round tonight. You can\'t say what.');
+  if (v.phase === 'mirror') voice('You came round the other side. Everything reads backwards from here. Almost everything.');
   if (m.count === 7) voice('Seven visits. Nobody comes back seven times to a weather station.');
   if (m.count === 13) voice('Thirteen. You know the island better than the people who built it now. Better than Martin did.');
   if (isAnniversary()) voice('Fourteenth of November. The relay closed tonight. It closes every year.');
@@ -196,3 +217,12 @@ export function lastLogin(G) {
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   return `Last login: ${day} ${time} on ttyK1${e.op !== G.save.opId ? ` as ${e.op}` : ''}`;
 }
+
+export const NOTE_3401 = 'If you can read this, the world has turned round. Tune the radio to 3401. That\'s me, from the other side. — E.';
+export const K3401 = [
+  '[3401 kHz. Her voice, close, no static at all]',
+  'This is the side of the station you can only see in the glass. I recorded it the night the relay closed.',
+  'Martin will say the game was finished. It wasn\'t. Nothing I loved ever was. I kept adding rooms so I\'d never reach the end of it.',
+  'There\'s a sentence I never finished. I gave every operator one word of it, so nobody could finish it without the others.',
+  'If you\'re hearing this, you came back three times. That\'s more than anyone. Fish the lake. Find the others. Read it to me.',
+];

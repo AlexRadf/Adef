@@ -137,11 +137,25 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
   last left. Coming back, she says how long you were gone and mentions how your last ending
   went. Starting over as a new operator doesn't fool her ("New number, same hands"). The title
   screen shows your last login. Visits 7 and 13, and 14 November, get their own lines.
+- **The second visit is slightly wrong:** the boat is tied on the other side of the dock, the
+  anemometer spins backwards, the chimney smoke drifts into the wind, the terminal reads
+  `00:00 EUD TSACEROF`, and a note in mirror writing appears on the back wall of the hut.
+- **The third visit is mirrored:** the whole picture is flipped (controls follow, so it still
+  feels normal; the compass is the only thing that isn't fooled). The back-wall note now
+  reads properly: *tune 3401*. Tuning the radio to 3401 kHz (night 3+, after listening once)
+  plays her recording from "the other side", which points at the TIDEWATER sentence. After
+  that, a visit is mirrored now and then. A visit is a return after more than 30 minutes away;
+  `?dev&visit=3` pretends.
+- **Scratches in the doorframe**, one per visit.
+- **Oddities: N of 11** on the title screen counts the sometimes-things, the swapped and
+  mirrored visits, the mirror note and 3401.
 - **Things that are only sometimes there,** rolled once per visit and per night, and rarer each
   time you've seen them: a figure at the end of the dock that's gone when you get close; a
   second mug of tea on the desk; small footprints from the hut into the fog on that night's
   bearing (a hint to the Fog Gap); the hut dark until you reach the door; the radio speaking
-  by itself. `?dev&odd=all` forces them all on.
+  by itself; a silhouette in the hut window, seen only from outside, gone once you go in; a light
+  blinking out at sea west-north-west (a nudge toward the sea route). `?dev&odd=all` forces
+  them all on.
 - **Endings:** Final Broadcast (any honest forecast on night 5), Fatal Exception (say her
   name on night 5), Credits Too Early (sign off permanently on night 2), Lost Page 404 (fall
   off the bottom of the page below the game), Uninstall (climb the credits to her name),
