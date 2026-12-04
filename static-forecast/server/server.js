@@ -24,6 +24,10 @@ const REAL_WEATHER = process.env.KELDA_REAL_WEATHER === '1';
 // The sentence is 64 words. Every operator's lake hands out one of them; nobody holds it all.
 const SENTENCE = (await readFile(join(HERE, 'sentence.txt'), 'utf8')).trim().split(/\s+/);
 if (SENTENCE.length !== 64) console.warn(`sentence.txt has ${SENTENCE.length} words, expected 64`);
+// The relay checks a broadcast by hash (the same normalisation as js/puzzle.js) and only
+// counts how many have got it right. In memory: a restart starts the count again.
+const SENTENCE_HASH = createHash('sha256').update(SENTENCE.join(' ').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim().split(/\s+/).join(' ')).digest('hex');
+let relayCount = 0;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -86,6 +90,11 @@ async function api(req, res, url, route) {
       });
     }
     case 'realfog': return json(res, 200, await realFog());
+    case 'relay': {
+      if (url.searchParams.get('h') !== SENTENCE_HASH) return json(res, 200, { ok: false });
+      return json(res, 200, { ok: true, n: ++relayCount });
+    }
+    case 'relaycount': return json(res, 200, { n: relayCount });
     case 'verify': {
       // Lets the community check a fragment someone posts is real without the server revealing any other.
       const pos = Number(url.searchParams.get('pos')) - 1, sig = String(url.searchParams.get('sig') || '');

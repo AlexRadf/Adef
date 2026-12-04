@@ -79,6 +79,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | `tidewater.js` | TIDEWATER, the fishing game hidden in the half-built station (2D, on the terminal) |
 | `levels.js` | Below the Page (2D, on its own canvas under the game window) |
 | `lost404.js` | The playable 404 page (2D: the words are platforms) |
+| `puzzle.js` | The relay puzzle: the tape (spectrogram), pigpen, the cipher page, SHA-256 checks |
 | `visits.js` | What the station remembers between visits, and which uncertain things are on the island this visit |
 | `browser.js` | Tab title, Morse favicon, console, clipboard, print logbook, page takeover |
 | `data.js`, `save.js`, `audio.js`, `engine.js` | Content, saves, synthesised sound, input and 2D helpers |
@@ -90,6 +91,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | `GET api/tidewater?op=&first=` | This operator's TIDEWATER fragment: one word of a 64-word sentence (`server/sentence.txt`), chosen by operator ID and first-night date, signed |
 | `GET api/verify?op=&pos=&sig=` | Checks a fragment someone posted is genuine without revealing any other |
 | `GET api/whisper?op=` | The network whisper, in a signed response header (the static fallback is `data/ping.json`) |
+| `GET api/relay?h=` | Counts a correct broadcast of the sentence (checked by hash); `api/relaycount` reads the count. In memory only |
 | `GET api/realfog` | Whether it's foggy at Kelda Rock tonight. Off by default (`KELDA_FOG=1` forces it); `KELDA_REAL_WEATHER=1` asks Open-Meteo |
 
 Set `KELDA_SECRET` for anything other than local play: it seeds the fragment assignment
@@ -163,10 +165,23 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
   by itself; a silhouette in the hut window, seen only from outside, gone once you go in; a light
   blinking out at sea west-north-west (a nudge toward the sea route). `?dev&odd=all` forces
   them all on.
+- **Chapters.** After the reveal, each visit is a chapter in a cycle of seven. The book comes
+  and goes: a 1994 notebook page; a cassette instead of the book; a magazine clipping (and
+  pigpen cut under the doorframe tally); a letter from Martin in 2026 (its first letters
+  spell SHE MADE IT); the cipher page; a "copied" visit where words in the book are
+  `[unrecoverable]`; a candle for the night the relay was cut. `?dev&chapter=tape` jumps.
+- **The Relay (the seventh ending).** TAPE 03 (downloadable WAV) shows `HALYARD/RELAY` in a
+  spectrogram. The pigpen spells the key, KETTLE, which is also counted out (A1Z26) under the
+  3401 kHz recording and hinted at by "what's always kept warm". The book's cipher page is
+  Vigenère with that key: `LOGIN ELISK PASSWORD LEAVE THE LIGHT ON`. The relay
+  (`halyard/relay.html`) then wants all 64 words of the sentence; every TIDEWATER lake holds
+  one, and the relay shows the word lengths, so a group can fill gaps by guessing. A correct
+  broadcast opens "Midnight. The relay is open." on the title: the island full of operators,
+  the sentence read out, the credits with her name, and you turn the light off.
 - **Endings:** Final Broadcast (any honest forecast on night 5), Fatal Exception (say her
   name on night 5), Credits Too Early (sign off permanently on night 2), Lost Page 404 (fall
   off the bottom of the page below the game), Uninstall (climb the credits to her name),
-  Off the Map (the sea route).
+  Off the Map (the sea route), The Relay (the sentence, put back together).
 
 </details>
 
@@ -178,7 +193,6 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 - **The phone line** and the 3 a.m. London broadcast are client-side only (the broadcast
   checks your clock); nothing is pushed from the server.
 - **Real fog** is a stub unless `KELDA_REAL_WEATHER=1`.
-- **The finale broadcast** of the assembled 64-word sentence is not wired to an ending yet.
 
 ## Testing
 

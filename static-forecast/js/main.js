@@ -12,7 +12,7 @@ import { NIGHTS, MORSE_COORDS, THREE_AM, REBUILD_LINES, NOTES, BARO_WORD } from 
 import { BUILDERS, nightData, yawFor, TUNE } from './world3d.js';
 import { below } from './levels.js';
 import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, installPrint, pageTakeover, whisper, londonHour, drawFavicon } from './browser.js';
-import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding } from './endings.js';
+import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding, relayEnding } from './endings.js';
 import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
 import { beginVisit, rollOdd, greeting, notePosition, touchVisit, sawOdd, K3401 } from './visits.js';
@@ -319,6 +319,26 @@ G.creditsTooEarly = () => { G.unlock(); creditsTooEarly(G); };
 G.uninstallAsk = () => uninstallAsk(G);
 G.offTheMapEnd = () => offTheMapEnd(G);
 
+// The seventh ending. The relay page (halyard/relay.html) leaves the sentence here once
+// it's been broadcast correctly.
+try { G.relay = JSON.parse(localStorage.getItem('kelda.relay')); } catch { G.relay = null; }
+G.relayFinale = () => {
+  G.relayMode = true; G.relayLightsOff = false;
+  G.save.weather = 'Calm';
+  G.go('island', { x: 0, y: 0, z: 17.5, yaw: 0, msg: 'Midnight. The island is full of people.' });
+  G.ui.subQueue.length = 0;
+  G.clock = 240; G.broadcastSent = true; // midnight
+  const words = String(G.relay.sentence || '').trim().split(/\s+/);
+  const lines = ['[the relay] Connection restored. Sixty-four operators on Kelda Rock.', '[the relay] Nobody is alone on the island tonight.'];
+  for (let i = 0; i < words.length; i += 8) lines.push('[broadcast] ' + words.slice(i, i + 8).join(' '));
+  for (const l of lines) G.say(l, 5);
+  // the credits wait until the last line of the sentence has been read out
+  const wait = setInterval(() => {
+    if (!G.relayMode) { clearInterval(wait); return; }
+    if (!G.ui.subQueue.length && G.ui.subT <= 0) { clearInterval(wait); setTimeout(() => relayEnding(G), 1500); }
+  }, 500);
+};
+
 G.lost404 = () => {
   recordEnding(G, 'lost');
   G.scene = 'crash';
@@ -330,6 +350,7 @@ G.lost404 = () => {
 };
 
 G.toTitle = () => {
+  G.relayMode = false; G.relayLightsOff = false;
   G.ui.closeAll();
   G.unlock();
   if (G.level && G.level.group) { scene.remove(G.level.group); dispose(G.level.group); }

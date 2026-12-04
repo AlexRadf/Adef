@@ -158,13 +158,14 @@ export class UI {
     const corrupt = s.corrupted;
     const label = s.flags.finalDone ? 'Night 5, again' : s.night > 1 || s.forecasts.length ? `Continue — night ${s.night}` : 'Begin the first night';
     const odd = revealedOnTitle(G) ? odditiesSeen(G) : 0;
-    const seen = [s.endings.length ? `Endings: ${s.endings.length} of 6` : '', odd ? `Oddities: ${odd} of ${ODDITIES.length}` : ''].filter(Boolean);
+    const seen = [s.endings.length ? `Endings: ${s.endings.length} of 7` : '', odd ? `Oddities: ${odd} of ${ODDITIES.length}` : ''].filter(Boolean);
     const seenHtml = seen.length ? `<p class="small">${seen.join(' · ')}</p>` : '';
     const el = this.panel(`<h1 class="${corrupt ? 'corrupt' : ''}" data-text="STATIC FORECAST">${corrupt ? 'ST&#x2591;TIC F&#x2593;RECAST' : 'STATIC FORECAST'}</h1>
       <p class="sub">Kelda Rock Automated Weather Station · 1994</p>
       <div class="col">
         <button class="go">${esc(label)}</button>
         ${corrupt ? '<button class="recover">RECOVER</button>' : ''}
+        ${G.relay ? '<button class="relay">Midnight. The relay is open.</button>' : ''}
         <button class="settings">Settings</button>
         <button class="erase">New operator</button>
       </div>
@@ -177,6 +178,8 @@ export class UI {
       const ok = await this.card({ title: 'New operator', lines: ['Start over clears your saved nights and gives you a new operator ID. Clear everything removes all of this game\'s data from this browser. Nothing else is touched.'], buttons: [{ label: 'Start over', value: 'new' }, { label: 'Clear everything', value: 'all' }, { label: 'Cancel', value: false }] });
       if (ok) G.eraseAndRestart(ok === 'all');
     });
+    const rl = el.querySelector('.relay');
+    if (rl) rl.addEventListener('click', () => { this.close(el); G.audio.start(); G.relayFinale(); });
     const rec = el.querySelector('.recover');
     if (rec) rec.addEventListener('click', async () => {
       await this.card({ title: 'RECOVER', lines: [...RECOVERED, 'The operator count has been restored to 2.'], cls: 'mono' });

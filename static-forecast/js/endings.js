@@ -158,3 +158,41 @@ export async function offTheMapEnd(G) {
   await G.ui.card({ title: 'Off the map', lines: ['The fog closes behind you. This time it stays closed.'] });
   G.toTitle();
 }
+
+// 7. The Relay: the sentence put back together by people who never met. For one night her
+// online game works, the credits carry her name, and she turns the light off herself.
+export async function relayEnding(G) {
+  if (G.scene !== 'play' || !G.relayMode) return;
+  G.unlock();
+  G.scene = 'ending';
+  const op = esc(G.save.opId);
+  const el = G.ui.panel(`
+    <div class="roll"><div class="inner">
+      <h4>STATIC FORECAST</h4><p>a game by</p><h4>EDDA LISK</h4><p>&nbsp;</p>
+      <h4>LEAD DEVELOPER</h4><p class="edda">Edda Lisk</p>
+      <h4>DESIGN, PROGRAMMING, ART, THE FOG</h4><p>Edda Lisk</p>
+      <h4>PRODUCER</h4><p>M. Halyard</p>
+      <h4>SOUND</h4><p>the sea</p>
+      <h4>TESTING</h4><p>${op}</p><p>and every operator who held a word</p>
+      <h4>NEVER RELEASED</h4><p>1997</p>
+      <h4>FOUND</h4><p>2026</p><p>&nbsp;</p>
+      <p>Thank you. That's all I wanted: for somebody to know.</p>
+      <p>You can let it go now.</p>
+    </div></div>
+    <div class="row"><button>Turn the light off</button></div>`, 'card credits');
+  el.dataset.locked = '1';
+  await new Promise((r) => el.querySelector('button').addEventListener('click', r, { once: true }));
+  G.ui.close(el);
+  G.relayLightsOff = true;
+  G.scene = 'play';
+  G.audio.blip(90, 0.5, 'sine', 0.05);
+  await new Promise((r) => setTimeout(r, 3500));
+  G.scene = 'ending';
+  recordEnding(G, 'relay');
+  await G.ui.card({ title: 'The Relay', lines: [
+    'The lamp on the mast goes out, then the hut, then the screen.',
+    'Somewhere in a copy of a copy of a game nobody released, a name is back where it belongs.',
+    'It didn\'t have to last. It had to be made.',
+  ] });
+  G.toTitle();
+}

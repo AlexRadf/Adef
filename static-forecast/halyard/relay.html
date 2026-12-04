@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kelda-rock relay</title>
+<meta name="robots" content="noindex">
+<style>
+  html, body { margin: 0; height: 100%; background: #050805; }
+  body { color: #7fff9f; font: 15px/1.45 "Courier New", monospace; }
+  #t { max-width: 860px; margin: 0 auto; padding: 18px 20px 60px; white-space: pre-wrap; word-break: break-word; }
+  .dim { color: #3f8f55; } .warn { color: #ffe680; } .err { color: #ff8070; } .her { color: #e8dfc8; }
+  form { display: flex; gap: 8px; align-items: flex-start; }
+  input, textarea { background: #050805; color: #c8ffd4; border: 0; border-bottom: 1px solid #2a5a35; font: inherit; outline: none; flex: 1; }
+  textarea { border: 1px solid #2a5a35; min-height: 9em; padding: 6px; resize: vertical; }
+  button { background: #0f2a17; color: #7fff9f; border: 1px solid #2a5a35; font: inherit; cursor: pointer; }
+  a { color: #ffe680; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style></head>
+<body><div id="t" aria-live="polite"></div>
+<script type="module">
+// The Kelda Rock relay, 1997: the online half of the game, never switched on. Reaching it
+// takes the tape (where), the doorframe (the key) and the book's cipher page (who and how).
+// The broadcast takes all 64 words of the sentence, which no single operator holds.
+import { checkLogin, checkSentence, normSentence, sha256, WORD_LENGTHS } from '../js/puzzle.js';
+
+const t = document.getElementById('t');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const out = (s = '', cls = '') => { const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = s; t.appendChild(d); scrollTo(0, document.body.scrollHeight); };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function slow(lines, cls) { for (const l of lines) { out(l, cls); await pause(l ? 160 : 60); } }
+function ask(prompt, { secret = false, area = false } = {}) {
+  return new Promise((resolve) => {
+    const f = document.createElement('form');
+    f.innerHTML = `<span>${esc(prompt)}</span>${area ? '<textarea spellcheck="false" aria-label="Sentence"></textarea><button>SEND</button>' : `<input ${secret ? 'type="password"' : ''} autocomplete="off" spellcheck="false" aria-label="${esc(prompt)}">`}`;
+    t.appendChild(f);
+    const el = f.querySelector('input, textarea'); el.focus();
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = el.value; f.remove();
+      out(prompt + ' ' + (secret ? '*'.repeat(Math.min(v.length, 16)) : area ? '' : v), 'dim');
+      if (area) out(v, 'dim');
+      resolve(v);
+    });
+    if (!area) el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { el.value = ''; } });
+  });
+}
+const api = (path) => fetch('../api/' + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+async function login() {
+  await slow(['', 'KELDA ROCK RELAY  v1.2   (c) Halyard Interactive 1997', 'line restored from an archive copy, 2026. the original line was cut 14-Nov-1997 00:01.', ''], 'dim');
+  for (let tries = 0; ; tries++) {
+    const u = await ask('login:');
+    const p = await ask('password:', { secret: true });
+    if (checkLogin(u, p)) return;
+    out('Login incorrect.', 'err');
+    if (tries === 2) out('(she never wrote it down anywhere a person could read it straight)', 'dim');
+  }
+}
+
+async function motd() {
+  await slow(['', 'Last login: Fri 14 Nov 1997 23:58 from kirkwall-01', ''], 'dim');
+  await slow([
+    'If you got this far, you found the address in a tape, the key by a door, and my password',
+    'in a page nobody could read. I\'m glad it was you.',
+    '',
+    'This relay was the part of the game that never got switched on. It was going to join everyone',
+    'up: one island, all of you on it, nobody alone on night five. We ran out of money first.',
+    '',
+    'There\'s one thing left to send. A sentence, sixty-four words. Every operator\'s lake holds one',
+    'of them, stamped on a pale fish. You won\'t have them all. Nobody does. That was the point.',
+    'Ask the others.                                                            -- E.L.',
+  ], 'her');
+}
+
+async function broadcast() {
+  out('');
+  out('THE SENTENCE. 64 words. The relay checks the whole thing at once, nothing less.', 'warn');
+  const rows = [];
+  for (let i = 0; i < 64; i += 8) rows.push(`${String(i + 1).padStart(2, '0')}-${String(i + 8).padStart(2, '0')}  ` + WORD_LENGTHS.slice(i, i + 8).map((n) => '_'.repeat(n)).join(' '));
+  await slow(rows, 'dim');
+  out('Capitals and punctuation don\'t matter. Spaces between words do.', 'dim');
+  const v = await ask('>', { area: true });
+  const words = normSentence(v).split(' ').filter(Boolean);
+  if (!checkSentence(v)) {
+    out(`NO CARRIER. The relay didn't recognise that. (${words.length} of 64 words${words.length === 64 ? ', so some of them are wrong' : ''}.)`, 'err');
+    return;
+  }
+  const h = sha256(normSentence(v));
+  const r = await api('relay?h=' + h);
+  try { localStorage.setItem('kelda.relay', JSON.stringify({ t: Date.now(), sentence: v.trim(), n: r && r.n })); } catch { /* storage blocked */ }
+  await slow(['', 'BROADCAST RECEIVED.', ''], 'warn');
+  if (r && r.n) out(`You are operator ${r.n} to put it back together on this relay.`, 'dim');
+  await slow(['Go back to the station. The relay is open now.', ''], 'her');
+  const a = document.createElement('a'); a.href = '../'; a.textContent = '> return to Kelda Rock'; t.appendChild(a);
+  return 'done';
+}
+
+async function checkTag() {
+  const v = await ask('tag (OP-0000 position code):');
+  const [op, pos, sig] = v.trim().split(/[\s·,]+/);
+  const r = await api(`verify?op=${encodeURIComponent(op || '')}&pos=${encodeURIComponent(pos || '')}&sig=${encodeURIComponent(sig || '')}`);
+  if (!r) out('NO CARRIER. Checking tags needs the station server running.', 'err');
+  else out(r.ok ? `GENUINE. Word ${pos} came from ${op}'s lake.` : 'NOT GENUINE. That tag didn\'t come from this relay.', r.ok ? 'warn' : 'err');
+}
+
+async function who() {
+  const r = await api('relaycount');
+  out(r ? `Operators who have broadcast the sentence on this relay: ${r.n}.` : 'NO CARRIER. Only you, as far as this copy knows.', 'dim');
+}
+
+await login();
+await motd();
+for (;;) {
+  await slow(['', '[1] BROADCAST THE SENTENCE   [2] CHECK A FRAGMENT TAG   [3] WHO\'S BEEN ON THE RELAY   [0] LOG OUT'], '');
+  const c = (await ask('#')).trim();
+  if (c === '1' && (await broadcast()) === 'done') break;
+  else if (c === '2') await checkTag();
+  else if (c === '3') await who();
+  else if (c === '0') { out('Connection closed.', 'dim'); break; }
+}
+</script>
+</body></html>

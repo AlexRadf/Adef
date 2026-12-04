@@ -56,7 +56,7 @@ function land(G, tw) {
   if (f.rare) {
     if (tw.fragment) {
       G.save.flags.fragment = tw.fragment; G.persist();
-      G.ui.card({ title: 'A pale fish with a brass tag', lines: [`The tag is stamped: FRAGMENT ${tw.fragment.pos} OF 64 — "${tw.fragment.word}"`, 'Every operator\'s lake holds a different one. Nobody can finish the sentence alone.'] });
+      G.ui.card({ title: 'A pale fish with a brass tag', lines: [`The tag is stamped: FRAGMENT ${tw.fragment.pos} OF 64 — "${tw.fragment.word}"`, `On the back, smaller: ${G.save.opId} ${tw.fragment.pos} ${tw.fragment.sig}`, 'Every operator\'s lake holds one. Nobody can finish the sentence alone. Somebody else has the word before yours, and the one after.'] });
     } else {
       G.ui.card({ title: 'A pale fish with a brass tag', lines: ['The tag reads: NO CARRIER.', 'Fragments are issued by the station\'s server, never shipped with the game. Run the full server (npm run serve:full) and fish again.'] });
     }

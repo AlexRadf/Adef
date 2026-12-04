@@ -65,6 +65,32 @@ still knows you.
 
 On the days you weren't there, the book's automatic entries read "light left on".
 
+## The chapters (visits after the reveal)
+
+The book comes and goes. Each visit is one chapter, and they cycle:
+
+| # | Chapter | Book? | What it adds |
+|---|---|---|---|
+| 1 | notebook | yes | 1994: "an island in my head", the online dream from day one |
+| 2 | tape | no, a cassette | TAPE 03, "don't listen. look.": the relay's address in a spectrogram |
+| 3 | clipping | yes | Martin's magazine interview, "my" underlined; pigpen appears by the door |
+| 4 | letter | no, an envelope | Martin, 2026, sorry at last; the first letters of its lines spell SHE MADE IT |
+| 5 | cipher | yes | the Vigenère page "for the second operator" |
+| 6 | copied | yes, decaying | words in the book turn `[unrecoverable]`: the copy wearing out |
+| 7 | lightsout | no, a candle | 14 Nov 1997, NO CARRIER. "it doesn't have to last. it had to be made." |
+
+## The relay puzzle
+
+A long chain, across visits, media and other people:
+
+1. **Audio:** TAPE 03 (chapter 2). Download it and look at a spectrogram: `HALYARD/RELAY`. Forum hint: "more like a shape. you'd have to SEE it."
+2. **Visual:** pigpen under the doorframe tally (chapter 3 on) spells the key, KETTLE. Also **audio/text:** A1Z26 counted under the 3401 kHz recording (11 5 20 20 12 5). Also the book's "kettle kept warm".
+3. **Text:** the cipher page (chapter 5), Vigenère with KETTLE: `LOGIN ELISK PASSWORD LEAVE THE LIGHT ON`.
+4. **Other people:** the relay wants the full 64-word sentence. Each operator's TIDEWATER lake gives one word, with a tag (`OP-0000 position code`) the relay can verify as genuine. The relay shows the length of every word, so a group can work out the missing words like a crossword.
+5. Broadcast it, return to the game, "Midnight. The relay is open."
+
+Only hashes of the answers ship to the browser; the sentence itself lives only on the server.
+
 ## Where each secret sits
 
 | Secret | Layer | What it says about her |
@@ -86,7 +112,7 @@ On the days you weren't there, the book's automatic entries read "light left on"
 - **Credits Too Early → Uninstall:** you follow her name out of the credits; she asks you to let it go. She rebuilds the station from memory, wrong but hers, and turns the light off. Letting go.
 - **Off the Map:** you row past the edge of the world, and she leaves a forecast for you, the real person, dated today.
 - **Lost Page 404:** the one she didn't build. "That's all an ending is: the place where the page stops."
-- **Not built yet, the true ending:** players put the 64-word sentence back together and broadcast it at midnight. For one night her online game works as she meant it to, many operators on one island, and the credits finally carry her name.
+- **The Relay, the true ending:** players put the 64-word sentence back together and broadcast it on the relay. For one night her online game works as she meant it to, sixty-four operators on one island, and the credits finally carry her name. Then you turn the light off yourself: letting go.
 
 > If you are holding one word of this, then others are holding the rest. I built an island so
 > that nobody who came to it would be forgotten, and then I was. Put the words back together.

@@ -8,7 +8,8 @@ import { morseLampAt } from './browser.js';
 import { terrain, grass, pines, ridges, water, halo, smoke, fbm, setWind } from './nature.js';
 import { slot, instancedSlot } from './assets.js';
 import { NIGHTS, NOTES, CREDIT_LINES } from './data.js';
-import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401, revealed } from './visits.js';
+import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401, revealed, chapterFor, MARTIN_LETTER, CANDLE_LINES } from './visits.js';
+import { tapeSamples, wavBlob, playSamples, pigpenCanvas } from './puzzle.js';
 
 const PI = Math.PI, D2R = PI / 180;
 export const yawFor = (bearing) => -bearing * D2R;
@@ -303,8 +304,13 @@ export function island(G) {
 
   // ---- what the station remembers, and what is only sometimes here (visits.js)
   const odd = (!rebuild && G.odd) || new Set(), visit = G.visit || {}, known = !rebuild && revealed(G);
-  // the visitors' book: on the desk once the station has admitted it keeps one
-  if (known) {
+  // the visitors' book: on the desk once the station has admitted it keeps one, and then on
+  // some visits and not others (the chapters in visits.js)
+  const ch = known ? chapterFor(G) : null;
+  if (known && ch && !ch.book && ch.id !== 'tape' && ch.id !== 'lightsout') {
+    thing(L, [1.6, 0.7, -2.6], [2.15, 1.0, -2.05], 'Where the book was', (g) => g.ui.card({ title: 'The desk', lines: ['A clean rectangle in the dust where the book usually lies.', ch.note] }));
+  }
+  if (known && (!ch || ch.book)) {
   add(L, block(1.85, 0.75, -2.35, 0.3, 0.05, 0.22, '#5a2a20'));
   add(L, block(1.85, 0.801, -2.35, 0.27, 0.005, 0.2, '#e8dfc8'));
   thing(L, [1.6, 0.7, -2.6], [2.15, 1.0, -2.05], 'Read the visitors\' book', (g) => g.ui.card({ title: 'Visitors\' book', lines: bookLines(g), cls: 'mono' }), () => !rebuild);
@@ -353,12 +359,39 @@ export function island(G) {
     L.oddPrints = { dx, dz };
   }
   // the hut is dark when you arrive, and the lamp comes on as you reach the door
-  if (odd.has('dark')) {
+  if (odd.has('dark') || (ch && ch.id === 'lightsout')) {
+    L.stayDark = !!(ch && ch.id === 'lightsout');
     const h = L.hutLights;
     h.saved = [L.lampIn.intensity, h.doorLight.intensity];
     L.lampIn.intensity = 0; h.doorLight.intensity = 0; h.doorHalo.visible = false; h.winHalo.visible = false;
     h.win.material.emissiveIntensity = 0; h.doorStrip.visible = false;
     L.hutDark = true;
+  }
+  // ---- chapter things
+  if (ch && ch.id === 'tape') {
+    add(L, block(1.85, 0.75, -2.35, 0.2, 0.025, 0.13, '#222')); add(L, block(1.85, 0.777, -2.35, 0.16, 0.004, 0.06, '#e8dfc8'));
+    let samples = null;
+    thing(L, [1.6, 0.7, -2.6], [2.15, 1.0, -2.05], 'A cassette', async (g) => {
+      sawOdd(g, 'tape');
+      for (;;) {
+        const v = await g.ui.card({ title: 'TAPE 03', lines: ['A cassette where the book should be. On the label, in her handwriting: "don\'t listen. look."'], buttons: [{ label: 'Play it', value: 'play' }, { label: 'Keep a copy (kelda_tape_03.wav)', value: 'keep' }, { label: 'Leave it', value: null }] });
+        if (!v) return;
+        samples = samples || tapeSamples();
+        if (v === 'play') { g.audio.start(); playSamples(g.audio, samples); g.say('[the tape] A voice, too quiet to make out. Then a thin, high chirping, like birds made of glass. Then hiss.', 7); return; }
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(wavBlob(samples)), download: 'kelda_tape_03.wav' });
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }
+    });
+  }
+  if (ch && ch.id === 'letter') {
+    add(L, block(0.4, 0.005, 2.3, 0.3, 0.01, 0.2, '#efe6cf')).rotation.y = 0.3;
+    thing(L, [0.1, 0, 2.0], [0.7, 0.4, 2.6], 'An envelope', (g) => { sawOdd(g, 'letter'); g.ui.card({ title: 'A letter, postmarked 2026, addressed to "E. Lisk, Kelda Rock"', lines: MARTIN_LETTER }); });
+  }
+  if (ch && ch.id === 'lightsout') {
+    add(L, block(1.85, 0.75, -2.35, 0.06, 0.12, 0.06, '#efe6cf'));
+    add(L, halo('#ffb050', 0.6, 0.8)).position.set(1.85, 0.92, -2.35);
+    light(L, '#ffa040', 1.0, 4, 1.85, 1.0, -2.3);
+    thing(L, [1.6, 0.7, -2.6], [2.15, 1.1, -2.05], 'A candle', (g) => { sawOdd(g, 'candle'); g.ui.card({ title: 'A candle', lines: CANDLE_LINES }); });
   }
   // scratches in the doorframe, one for each visit
   if (known) {
@@ -372,7 +405,13 @@ export function island(G) {
     }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
     m.position.set(0.88, 1.15, 3.012); add(L, m);
-    thing(L, [0.65, 0.9, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
+    // and from the clipping's visit on, six shapes under them: pigpen, the relay key
+    if (G.mem.pages.includes('clipping') || (ch && ch.id === 'clipping')) {
+      const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.11), new THREE.MeshBasicMaterial({ map: canvasTex(pigpenCanvas()), transparent: true, depthWrite: false }));
+      pm.position.set(1.02, 0.82, 3.012); add(L, pm);
+      thing(L, [0.65, 0.65, 2.8], [1.4, 0.95, 3.4], 'Shapes cut under the scratches', (g) => { sawOdd(g, 'pigpen'); g.ui.card({ title: 'The doorframe', lines: ['Six shapes cut into the wood, like pieces of a noughts-and-crosses grid. Some have a dot inside.', 'Somebody wanted these to last longer than ink.'] }); });
+    }
+    thing(L, [0.65, 0.98, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
   }
   // a note on the back of the hut in mirror writing, from the second visit on.
   // It only reads properly when the world has turned round.
@@ -407,6 +446,15 @@ export function island(G) {
     L.seaCore = add(L, new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff4c0' })));
     L.seaCore.position.copy(L.seaLight.position); L.seaCore.userData.noShadow = true;
     L.seaLightT = 0;
+  }
+  // the relay ending: every operator who ever held a word, on the island at once
+  if (G.relayMode && !rebuild) {
+    const r = rng(64064);
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * PI * 2 + r() * 0.06, d = 8 + r() * 8, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (Math.abs(x) < 5 && Math.abs(z) < 4) continue;
+      const f = figure(mix('#8090b0', '#e0c8a0', r()), 0.55); f.position.set(x, L.heightAt(x, z), z); f.rotation.y = Math.atan2(-x, -z); add(L, f);
+    }
   }
   L.age = 0;
 
@@ -460,7 +508,12 @@ export function island(G) {
   L.update = (g, dt) => {
     const p = g.body, t = g.time;
     L.cups.rotation.y += dt * (night === 4 ? -9 : 2 + nd.knots / 8) * (swapped ? -1 : 1);
-    const on = night === 5 ? morseLampAt(t) : Math.floor(t) % 4 === 0;
+    const on = g.relayLightsOff ? false : g.relayMode ? true : night === 5 ? morseLampAt(t) : Math.floor(t) % 4 === 0;
+    if (g.relayLightsOff && !L.lightsAreOff) {
+      L.lightsAreOff = true;
+      const h = L.hutLights; L.lampIn.intensity = 0; h.doorLight.intensity = 0; h.doorHalo.visible = false; h.winHalo.visible = false; h.win.material.emissiveIntensity = 0; h.doorStrip.visible = false;
+      L.screen.visible = false;
+    }
     L.lamp.material.emissiveIntensity = on ? 2 : 0; L.lampLight.intensity = on ? 12 : 0; L.lampHalo.material.opacity = on ? 0.9 : 0;
     const sw = swapped ? -0.5 : 0.5; // on the second visit the smoke drifts into the wind
     L.smoke.tick(dt, Math.sin((nd.wind + 180) * D2R) * sw, -Math.cos((nd.wind + 180) * D2R) * sw);
@@ -538,7 +591,7 @@ function tickOdd(g, L, p, dt, night) {
     const along = p.x * L.oddPrints.dx + p.z * L.oddPrints.dz, off = Math.abs(p.x * L.oddPrints.dz - p.z * L.oddPrints.dx);
     if (along > 6 && off < 1.5) { L.oddPrints.seen = true; sawOdd(g, 'prints'); g.say('Footprints. Smaller than yours. They go straight into the fog and don\'t come back.', 6); }
   }
-  if (L.hutDark && Math.hypot(p.x, p.z - 3.4) < 4.5) {
+  if (L.hutDark && !L.stayDark && Math.hypot(p.x, p.z - 3.4) < 4.5) {
     L.hutDark = false; sawOdd(g, 'dark');
     const h = L.hutLights;
     L.lampIn.intensity = h.saved[0]; h.doorLight.intensity = h.saved[1]; h.doorHalo.visible = true; h.winHalo.visible = true; h.win.material.emissiveIntensity = 0.8; h.doorStrip.visible = true;
