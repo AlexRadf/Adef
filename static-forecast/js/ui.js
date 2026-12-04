@@ -113,7 +113,7 @@ export class UI {
 
   hud(G) {
     let html = '';
-    const play = ['play', 'sail'].includes(G.scene) && !(G.level && G.level.noHud);
+    const play = ['play', 'sail'].includes(G.scene);
     if (play) {
       const mins = Math.min(240, Math.floor(G.clock));
       const hh = String(20 + Math.floor(mins / 60)).padStart(2, '0').replace('24', '00');

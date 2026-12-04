@@ -71,7 +71,7 @@ colour grading, shadows), so models should be lit-neutral. Don't bake lighting i
 | `mast` | 11, ground, −7 | 0.5 × 14 × 0.5 | A lattice mast. **The ladder is on its +Z face** (rungs about 0.18 in front of the centre) from 0.4 to 14 m: the player climbs there. Guy wires and the lamp at the top are drawn by the game. The ground under it is a low hill; the anchor is at the hill's surface. |
 | `anemometer` | hub at mast top (y +14.1) | 1.4 across | **This part spins** about Y. Model the rotor only (three cups on 0.6 m arms), centred on its hub. |
 | `dock` | −27, 0, 0 | 18 × 3 × 1.8 | Runs east–west from x −36 to −18. Deck top at y 0, planks 0.12 thick, posts down to −3. Two planks (world x −29 to −27) are the ones that stop being solid from night 2; you can make them look slightly loose. |
-| `boat` | the boat's own origin | 2.6 × 0.45 × 1.1 | A small rowing boat, **long side along X**, origin at the centre of the waterline. Also used as the boat you sit in for TIDEWATER. |
+| `boat` | the boat's own origin | 2.6 × 0.45 × 1.1 | A small rowing boat, **long side along X**, origin at the centre of the waterline. |
 | `oars` | inside the boat | 1.8 long | A pair, lying along X at y 0.45, at z ±0.6. Shown only after the barometer word. |
 | `pine` | instanced | about 4.2 tall at scale 1 | **One mesh, one material.** Origin at the base of the trunk. Drawn dozens of times and swayed by the wind from the top, so keep the trunk at the origin and the canopy above. ~600 triangles. |
 | `grass_tuft` | instanced | about 0.3 tall | **One mesh, one material**, ~60 triangles. Drawn ~8,000 times, each tinted by the game (white vertex colours or a pale texture work best). Origin at the base. |
@@ -80,7 +80,7 @@ colour grading, shadows), so models should be lit-neutral. Don't bake lighting i
 
 | Slot | Size | Notes |
 |---|---|---|
-| `operator` | 1.7 tall | A person in a work coat, origin at the feet, facing +Z, standing. Used for the second operator (a ghost), the figure on the loading bar, the seated "you" on the Mirrored Island, and Edda. The game tints it and makes it see-through where needed, so a plain mid-grey or a light palette works best. |
+| `operator` | 1.7 tall | A person in a work coat, origin at the feet, facing +Z, standing. Used for the second operator (a ghost), the seated "you" on the Mirrored Island, and Edda. The game tints it and makes it see-through where needed, so a plain mid-grey or a light palette works best. |
 
 ## Checking your work
 

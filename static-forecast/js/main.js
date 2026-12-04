@@ -1,5 +1,5 @@
 // Static Forecast — boot, the first-person loop, nights, broadcasting and secrets.
-import { SCALE, W, H, Input, clamp, R, T } from './engine.js';
+import { SCALE, W, H, Input, makePlayer, updatePlayer, drawPlayer, clamp, R, T } from './engine.js';
 import { THREE, skyDome, setSky, stars as makeStars, particles, tickParticles, dispose } from './gfx.js';
 import { Look } from './look.js';
 import { natureTick } from './nature.js';
@@ -10,10 +10,10 @@ import { UI } from './ui.js';
 import { load, store, defaultSave, wipe } from './save.js';
 import { NIGHTS, MORSE_COORDS, THREE_AM, REBUILD_LINES, NOTES, BARO_WORD } from './data.js';
 import { BUILDERS, nightData, yawFor, TUNE } from './world3d.js';
-BUILDERS.tidewater = tidewaterLevel;
+import { below } from './levels.js';
 import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, installPrint, pageTakeover, whisper, londonHour, drawFavicon } from './browser.js';
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding } from './endings.js';
-import { tidewaterLevel } from './tidewater.js';
+import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,16 +26,8 @@ const canvas = document.getElementById('game');
 const scr = document.getElementById('screen2d');
 const sctx = scr.getContext('2d');
 const stage = document.getElementById('stage');
-const belowView = document.getElementById('below-view');
-const moving = ['hud', 'subs', 'overlay', 'touch'].map((id) => document.getElementById(id));
-// The game's view can leave the game window: Below the Page puts it lower down the page.
-function mountView(host) {
-  if (canvas.parentElement === host) return;
-  suppressUntil = performance.now() + 800;   // moving the canvas drops the pointer; that isn't a pause
-  if (host === stage) { stage.insertBefore(canvas, scr); stage.append(...moving); }
-  else host.append(canvas, ...moving);
-  resize();
-}
+const belowCanvas = document.getElementById('below-canvas');
+const bctx = belowCanvas.getContext('2d');
 
 // ------------------------------------------------------------------ three.js
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -59,8 +51,7 @@ const rainPts = particles(); scene.add(rainPts);
 // The fog is drawn by the post pass (look.js), so materials don't use it; levels still steer near/far.
 const fog = new THREE.Fog('#404050', 10, 120);
 function resize() {
-  const host = canvas.parentElement || stage;
-  const w = host.clientWidth, h = host.clientHeight;
+  const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
   post.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -92,7 +83,7 @@ G.bearing = () => (((-G.yaw / D2R) % 360) + 360) % 360;
 const touch = matchMedia('(pointer: coarse)').matches;
 let suppressUntil = 0;
 G.lock = () => {
-  if (touch || document.pointerLockElement || G.ui.open || !['play', 'sail'].includes(G.scene)) return;
+  if (touch || document.pointerLockElement || G.ui.open || !['play', 'sail'].includes(G.scene) || (G.level && G.level.external)) return;
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* not allowed right now */ }
 };
 G.unlock = () => { if (document.pointerLockElement) { suppressUntil = performance.now() + 600; document.exitPointerLock(); } };
@@ -138,8 +129,12 @@ G.go = (id, opts = {}) => {
   if (prev && prev.group) { scene.remove(prev.group); dispose(prev.group); }
   G.near = null; G.hudNote = '';
   G.scene = 'play';
-  mountView(id === 'below' ? belowView : stage);
-  {
+  if (id === 'below') {
+    G.level = below(G, Math.floor(belowCanvas.clientWidth / SCALE));
+    G.player = makePlayer(G.level.spawn.x, G.level.spawn.y);
+    G.body = null;
+    G.unlock();
+  } else {
     const L = BUILDERS[id](G, opts);
     G.level = L;
     scene.add(L.group);
@@ -299,13 +294,8 @@ G.useBoat = async () => {
   else G.msg('You row into the fog and straight back out of it. You need somewhere to row to.');
 };
 
-G.startTidewater = () => {
-  G.go('tidewater', { msg: 'The screen fills with water, and then so does everything else. W and S row, A and D turn, Space casts at a shadow.' });
-};
-G.endTidewater = () => {
-  G.tw = null;
-  G.go('foggap', { x: 22, y: 0, z: -2.4, yaw: 0, msg: 'The terminal goes back to sleep.' });
-};
+G.startTidewater = () => { G.unlock(); startTidewater(G); };
+G.endTidewater = () => { G.scene = 'play'; G.tw = null; G.msg('The terminal goes back to sleep.'); };
 
 G.cutOptionsFound = async (fromLoading) => {
   G.save.flags.cutOptions = true; G.persist();
@@ -330,7 +320,6 @@ G.lost404 = () => {
 G.toTitle = () => {
   G.ui.closeAll();
   G.unlock();
-  mountView(stage);
   if (G.level && G.level.group) { scene.remove(G.level.group); dispose(G.level.group); }
   G.level = BUILDERS.island(G);
   scene.add(G.level.group); shadeLevel(G.level);
@@ -463,9 +452,42 @@ function updateSail(dt) {
   if (inp.pressed('back') && s.speed < 0.5) G.go('island', { x: -35, y: 0, z: 0, yaw: yawFor(90), msg: 'You turn the boat round. The island is still there.' });
 }
 
-// ------------------------------------------------------------------ the loading screen, which is a place (world3d.js)
+// ------------------------------------------------------------------ the loading screen (2D, on the overlay)
 function showLoading(dur, then) {
-  G.go('loading', { dur, then });
+  G.unlock();
+  G.scene = 'loading';
+  G.loading = { p: 0, dur, then, walker: null, auto: G.save.night === 3 ? { x: 40 } : null };
+}
+function updateLoading(dt) {
+  const L = G.loading, inp = G.input;
+  if (!L.walker && (inp.pressed('left') || inp.pressed('right'))) L.walker = { x: 40 + L.p * 240 - 3 };
+  if (L.auto) L.auto.x += dt * 30;
+  if (L.walker) {
+    const dir = (inp.is('right') ? 1 : 0) - (inp.is('left') ? 1 : 0);
+    L.walker.x = clamp(L.walker.x + dir * 40 * dt, 36, 290);
+    L.walker.step = (L.walker.step || 0) + (dir ? dt * 10 : 0);
+    L.walker.face = dir || L.walker.face || 1;
+    if (L.walker.x >= 286) {
+      L.walker = null; L.p = 1;
+      G.scene = 'loading-wait';
+      G.cutOptionsFound(true).then(() => { const t = L.then; L.then = null; if (t) t(); });
+    }
+    return;
+  }
+  L.p += dt / L.dur;
+  if (L.p >= 1 && L.then) { const t = L.then; L.then = null; t(); }
+}
+function drawLoading(c) {
+  const L = G.loading;
+  c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  R(c, 0, 0, W, H, '#000');
+  T(c, G.rebuild ? 'REBUILDING FROM MEMORY' : 'KELDA ROCK AWS', 160, 70, '#7fd7ff', 7, 'center');
+  c.strokeStyle = '#7fd7ff'; c.lineWidth = 0.5; c.strokeRect(39.5, 99.5, 241, 7);
+  R(c, 41, 101, 238 * clamp(L.p, 0, 1), 5, '#7fd7ff');
+  R(c, 284, 88, 8, 12, '#222'); R(c, 285, 89, 6, 11, '#7fd7ff22');
+  T(c, `${Math.floor(clamp(L.p, 0, 1) * 100)}%`, 160, 112, '#7fd7ff', 6, 'center');
+  if (L.walker) drawPlayer(c, { x: L.walker.x, y: 89, w: 6, h: 10, face: L.walker.face, step: L.walker.step });
+  else if (L.auto && L.auto.x < 280) { c.globalAlpha = 0.6; drawPlayer(c, { x: L.auto.x, y: 89, w: 6, h: 10, face: 1, step: G.time * 8 }, 1, { coat: '#7a8aa0' }); c.globalAlpha = 1; }
 }
 
 // ------------------------------------------------------------------ play
@@ -473,18 +495,11 @@ function updatePlay(dt) {
   const L = G.level, inp = G.input;
   inp.idle += dt;
   if (inp.pressed('esc')) { G.ui.menu(); return; }
+  if (L.external) { updateBelow(dt); return; }
   look(dt);
   if (L.update) L.update(G, dt);
   if (G.level !== L || G.scene !== 'play') return;
-  if (L.belowPage) {
-    const r = stage.getBoundingClientRect();
-    if (r.top > -20 && r.bottom > innerHeight * 0.6) {
-      const b = G.belowFrom || {};
-      G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, msg: 'You climb back up into the window.' });
-      return;
-    }
-  }
-  if (!L.noWalk) movePlayer(dt);
+  movePlayer(dt);
   placeCamera();
   G.actLock = Math.max(0, G.actLock - dt);
   G.near = findNear();
@@ -492,7 +507,7 @@ function updatePlay(dt) {
   if (G.level !== L || G.scene !== 'play') return;
 
   // the clock; midnight sends whatever is typed
-  if (L.id !== 'dream' && !L.noClock && !G.rebuild) {
+  if (L.id !== 'dream' && !G.rebuild) {
     G.clock += dt * MINUTES_PER_SECOND;
     if (G.clock >= 230 && !G.warned10 && !G.broadcastSent) { G.warned10 = true; G.say('Relay: ten minutes to the broadcast, Kelda Rock.'); }
     if (G.clock >= 240 && !G.broadcastSent) {
@@ -522,7 +537,7 @@ function updatePlay(dt) {
     if (rc.bottom < innerHeight * 0.3 && rc.bottom > -innerHeight) {
       G.belowFrom = { x: p.x, y: p.y, z: p.z, yaw: G.yaw };
       G.go('below', { msg: 'The operator slips out of the bottom of the window.' });
-      belowView.scrollIntoView({ block: 'center', behavior: G.steady() ? 'auto' : 'smooth' });
+      belowCanvas.scrollIntoView({ block: 'center', behavior: G.steady() ? 'auto' : 'smooth' });
       return;
     }
   }
@@ -536,7 +551,24 @@ function updatePlay(dt) {
   }
 }
 
+function updateBelow(dt) {
+  const L = G.level;
+  if (L.update) L.update(G, dt);
+  if (G.level !== L) return;
+  updatePlayer(G, dt);
+  const r = stage.getBoundingClientRect();
+  if (r.top > -20 && r.bottom > innerHeight * 0.6) {
+    const b = G.belowFrom || {};
+    G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, msg: 'You climb back up into the window.' });
+  }
+}
+
 // ------------------------------------------------------------------ rendering
+function render2dLevel(c, L) {
+  c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  if (L.draw) L.draw(c, G);
+  if (G.player) drawPlayer(c, G.player, 1);
+}
 function drawStatic(c, label) {
   c.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   R(c, 0, 0, W, H, '#111');
@@ -546,16 +578,29 @@ function drawStatic(c, label) {
 
 let lastW = 0;
 function render(dt) {
-  { const host = canvas.parentElement || stage; const k = host.clientWidth * 10000 + host.clientHeight; if (k !== lastW) { lastW = k; resize(); } }
+  if (stage.clientWidth !== lastW) { lastW = stage.clientWidth; resize(); }
   const sc = G.scene, L = G.level;
   let overlay = true;
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   sctx.imageSmoothingEnabled = false;
-  if (sc === 'crash') drawStatic(sctx, 'OPERATOR NOT FOUND');
-  else if (L && L.belowPage) drawStatic(sctx, 'THE OPERATOR HAS LEFT THE WINDOW ↓');
-  else overlay = false;
+  if (sc === 'loading' || sc === 'loading-wait') drawLoading(sctx);
+  else if (sc === 'tidewater') drawTidewater(sctx, G);
+  else if (sc === 'crash') drawStatic(sctx, 'OPERATOR NOT FOUND');
+  else if (L && L.external) {
+    drawStatic(sctx, 'THE OPERATOR HAS LEFT THE WINDOW ↓');
+    const cw = Math.floor(belowCanvas.clientWidth);
+    if (belowCanvas.width !== cw || belowCanvas.height !== 440) {
+      belowCanvas.width = cw; belowCanvas.height = 440;
+      const p = G.player;
+      G.level = below(G, Math.floor(cw / SCALE));
+      p.x = Math.min(p.x, G.level.w - 10);
+    }
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.imageSmoothingEnabled = false;
+    render2dLevel(bctx, G.level);
+  } else overlay = false;
   scr.style.display = overlay ? 'block' : 'none';
-  if (overlay && sc === 'crash') return;
+  if (overlay && sc !== 'crash' && !(L && L.external)) return;
 
   if (sc === 'title') {
     const t = G.time * 0.05;
@@ -597,7 +642,9 @@ function frame(now) {
     G.time += dt;
     if (!G.ui.open) {
       if (G.scene === 'play') updatePlay(dt);
+      else if (G.scene === 'loading') updateLoading(dt);
       else if (G.scene === 'sail') { updateSail(dt); placeCamera(); }
+      else if (G.scene === 'tidewater') updateTidewater(G, dt);
     } else inp.takeMouse();
     if (DEV) devKeys();
   }

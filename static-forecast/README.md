@@ -5,10 +5,11 @@ Automated Weather Station, 1994. Five nights. Walk the island, read the instrume
 forecast at the terminal, broadcast it at midnight, and sleep. **Whatever you broadcast
 becomes the next night's weather**, and some weather lets you go where you shouldn't be able to.
 
-Plain HTML and ES modules, three.js (from `../vendor/`), no build step. Everything is drawn
+Plain HTML and ES modules, three.js (from `../vendor/`), no build step. The world is drawn
 in first person, in a Firewatch-like style: low-poly shapes, flat colour, and distance that
 melts into the sky. All of it is generated, and any object can be swapped for an artist's
-model (see [Art](#art)).
+model (see [Art](#art)). A few things stay deliberately 2D because they are screens or
+the page itself: the loading screen, TIDEWATER, Below the Page and the 404 page.
 
 ## Running it
 
@@ -62,7 +63,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | File | |
 |---|---|
 | `main.js` | Boot, the first-person loop, nights, broadcasting, secrets, the sea route |
-| `world3d.js` | Every 3D area: the island, the Fog Gap, Under the Island, Inside the Sky, the loading screen and the Loading Bar, the radio, the Dream, the Credits climb, the Mirrored Island, Below the Page |
+| `world3d.js` | Every 3D area: the island, the Fog Gap, Under the Island, Inside the Sky, the Loading Bar, the radio, the Dream, the Credits climb, the Mirrored Island |
 | `look.js` | The post pass: sky-coloured fog with height falloff, sun glow, colour grade, vignette, grain |
 | `nature.js` | Terrain, wind-blown grass, pines, horizon ridges, water, glows, chimney smoke |
 | `assets.js` | Model slots: loads `assets/manifest.json` and swaps models in over the generated objects |
@@ -70,8 +71,9 @@ Touch devices get on-screen buttons and drag-to-look.
 | `gfx.js` | three.js helpers: blocks, signs, sky dome, rocks, particles |
 | `ui.js` | Panels, terminal, settings (including the cut ones), HUD and compass |
 | `endings.js` | The six endings |
-| `tidewater.js` | TIDEWATER, the fishing game hidden in the half-built station: a rowboat on an unfinished lake |
-| `lost404.js` | The 404 page: plain from above, then you fall into it and walk on the type |
+| `tidewater.js` | TIDEWATER, the fishing game hidden in the half-built station (2D, on the terminal) |
+| `levels.js` | Below the Page (2D, on its own canvas under the game window) |
+| `lost404.js` | The playable 404 page (2D: the words are platforms) |
 | `browser.js` | Tab title, Morse favicon, console, clipboard, print logbook, page takeover |
 | `data.js`, `save.js`, `audio.js`, `engine.js` | Content, saves, synthesised sound, input and 2D helpers |
 
@@ -119,8 +121,7 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 - **The Fog Gap:** walk into the fog on the night's wind bearing.
 - **Under the Island:** the two loose dock planks have no collision.
 - **Inside the Sky:** climb the mast on a Clear night. The wall stutters every ten seconds; walk through it then.
-- **Below the Page:** scroll the browser past the game while standing on the island and the view drops into the page. The gap between the cliffs is as wide as your browser window: make the window narrower. Beyond it is the bottom of the page.
-- **The Loading Bar:** while a night is loading, start walking: the bar stops filling, and there is a door at the end of it. The cut options are at the bottom of Settings afterwards.
+- **The Loading Bar:** press left or right on the loading screen and a little figure walks the bar; walk it to the end. The cut options are at the bottom of Settings afterwards.
 - **The radio:** tune the radio to 1043 kHz on night 3 or later (after listening once) and walk inside the waveform.
 - **TIDEWATER:** visit the half-built station twice. The pale fish carries your fragment (server only).
 - **The sky colours** of the five nights, read as ASCII, are the Halyard archive password.
