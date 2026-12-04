@@ -81,6 +81,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | `lost404.js` | The playable 404 page (2D: the words are platforms) |
 | `puzzle.js` | The relay puzzle: the tape (spectrogram), pigpen, the cipher page, SHA-256 checks |
 | `visits.js` | What the station remembers between visits, and which uncertain things are on the island this visit |
+| `relaymsg.js` | Keeper messages: polling, radio delivery, terminal replies |
 | `browser.js` | Tab title, Morse favicon, console, clipboard, print logbook, page takeover |
 | `data.js`, `save.js`, `audio.js`, `engine.js` | Content, saves, synthesised sound, input and 2D helpers |
 
@@ -92,7 +93,27 @@ Touch devices get on-screen buttons and drag-to-look.
 | `GET api/verify?op=&pos=&sig=` | Checks a fragment someone posted is genuine without revealing any other |
 | `GET api/whisper?op=` | The network whisper, in a signed response header (the static fallback is `data/ping.json`) |
 | `GET api/relay?h=` | Counts a correct broadcast of the sentence (checked by hash); `api/relaycount` reads the count. In memory only |
+| `GET api/messages?op=&since=` · `POST api/reply` | Keeper messages for this operator; a player's reply |
+| `POST api/keeper` | The keeper console (needs the `x-keeper-token` header) |
 | `GET api/realfog` | Whether it's foggy at Kelda Rock tonight. Off by default (`KELDA_FOG=1` forces it); `KELDA_REAL_WEATHER=1` asks Open-Meteo |
+
+### Talking to players (the keeper)
+
+Set `KELDA_KEEPER_TOKEN` to a long random string and restart the server. Then open
+`halyard/relay.html`, log in as **`keeper`** with the token as the password, and you get a
+console:
+
+- **SEND** to `ALL` or one operator (`OP-1234`), signed as anything (blank = "the relay").
+  `{op}` in a message becomes the player's operator ID. Players hear it over the in-game radio
+  within about 90 seconds of playing, and it stays on their forecast terminal.
+- **INBOX**: replies. Once a player has had a message, their terminal shows *Reply to the
+  relay*; anyone logged in to the relay can also leave one. A reply carries only the operator
+  ID, the time and up to 280 characters; no addresses are stored.
+- **SENT** and **DELETE** (deleting doesn't take it back from players who already have it).
+
+Messages live in `server/data/relay.json` (never served, not in git). Keeper login is off
+unless the token is set; five wrong tokens from one address lock it out for 15 minutes. Use
+HTTPS in production, since the token travels with each request.
 
 Set `KELDA_SECRET` for anything other than local play: it seeds the fragment assignment
 and the signatures. The API is rate-limited per address.

@@ -2,6 +2,7 @@
 // the title screen, the photosensitivity warning, subtitles and the HUD.
 import { WORDS, NIGHTS, RECOVERED } from './data.js';
 import { lastLogin, odditiesSeen, ODDITIES, revealedOnTitle } from './visits.js';
+import { sendReply } from './relaymsg.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -265,12 +266,21 @@ export class UI {
       return;
     }
     const d = G.draft;
+    // messages from the keeper, through the relay, once there are any
+    const box = (G.inbox && G.inbox.list) || [];
+    const relayHtml = box.length ? `<label>Relay</label><div class="relaymsgs">${box.slice(-3).map((m) => `<p>[${esc(m.from)}] ${esc(m.text.replace('{op}', s.opId))}</p>`).join('')}</div>` : '';
     const el = this.panel(`<h2>KELDA ROCK AWS — FORECAST TERMINAL</h2>
+      ${relayHtml}
       <div class="readings">${readings}</div>
       <label>Headline</label><div class="words">${WORDS.map((w) => `<button class="w${d.word === w ? ' on' : ''}" data-w="${w}">${w}</button>`).join('')}</div>
       <label>Forecast line</label><input class="field free" maxlength="80" value="${esc(d.text)}" placeholder="e.g. a dry cold front">
       <p class="status"></p>
-      <div class="row"><button class="send">Broadcast</button>${night === 2 ? '<button class="signoff">Sign off permanently</button>' : ''}<button class="leave">Leave</button></div>`, 'card mono terminal');
+      <div class="row"><button class="send">Broadcast</button>${night === 2 ? '<button class="signoff">Sign off permanently</button>' : ''}${box.length ? '<button class="reply">Reply to the relay</button>' : ''}<button class="leave">Leave</button></div>`, 'card mono terminal');
+    const rp = el.querySelector('.reply');
+    if (rp) rp.addEventListener('click', async () => {
+      const v = await this.prompt({ title: 'Reply to the relay', text: 'Whoever is on the other end will read it. It goes with your operator ID and nothing else.', placeholder: '' });
+      if (v && v.trim()) G.msg((await sendReply(G, v.trim().slice(0, 280))) ? 'Sent. The relay doesn\'t say whether anyone has read it.' : 'NO CARRIER. The reply didn\'t go.');
+    });
     const status = el.querySelector('.status');
     const free = el.querySelector('.free');
     const missing = need.filter((k) => !G.readings.has(k));

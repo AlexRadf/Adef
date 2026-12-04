@@ -122,3 +122,4 @@ body.lost-mode > header, body.lost-mode > main, body.lost-mode > footer { visibi
   #site-nav a { margin-left: 8px; font-size: 12px; }
   .panel { padding: 12px; }
 }
+.relaymsgs { border-left: 2px solid #ffe680; padding: 2px 8px; margin: 2px 0 8px; color: #ffe680; font-size: 13px; } .relaymsgs p { margin: 2px 0; }

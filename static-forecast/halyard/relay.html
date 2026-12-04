@@ -43,12 +43,60 @@ function ask(prompt, { secret = false, area = false } = {}) {
   });
 }
 const api = (path) => fetch('../api/' + path).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const post = (path, data, headers = {}) => fetch('../api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(data) })
+  .then(async (r) => ({ status: r.status, ...(await r.json().catch(() => ({}))) })).catch(() => null);
+const when = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// ---------------------------------------------------------------- the keeper
+// Login "keeper" with the server's KELDA_KEEPER_TOKEN. The token is checked by the server on
+// every request and kept only in this page's memory.
+async function keeper(token) {
+  const k = (d) => post('keeper', d, { 'x-keeper-token': token });
+  const r = await k({ do: 'check' });
+  if (!r || !r.ok) { out(r && r.note ? r.note : 'NO CARRIER. Keeper login needs the station server.', 'err'); return false; }
+  await slow(['', `KEEPER CONSOLE. ${r.inbox} message(s) in the inbox, ${r.out} sent, ${r.relay} relay broadcast(s) since the server started.`,
+    'Messages reach players over the in-game radio and stay on their forecast terminal. {op} becomes their operator ID.'], 'warn');
+  for (;;) {
+    await slow(['', '[1] INBOX   [2] SEND   [3] SENT   [4] DELETE   [0] LOG OUT'], '');
+    const c = (await ask('keeper#')).trim();
+    if (c === '1') {
+      const j = await k({ do: 'inbox' });
+      if (!j || !j.inbox || !j.inbox.length) out('(nothing yet)', 'dim');
+      else for (const m of j.inbox) out(`#${m.id}  ${when(m.t)}  ${m.op}:  ${m.text}`, 'her');
+    } else if (c === '2') {
+      const to = (await ask('to (ALL or OP-0000):')).trim() || 'ALL';
+      const from = (await ask('signed as (blank = "the relay"):')).trim();
+      const text = await ask('message:');
+      if (!text.trim()) { out('Nothing sent.', 'dim'); continue; }
+      const j = await k({ do: 'send', to, from, text });
+      out(j && j.ok ? `Sent #${j.message.id} to ${j.message.to}. Players hear it within a couple of minutes, next time they're playing.` : (j && j.note) || 'NO CARRIER.', j && j.ok ? 'warn' : 'err');
+    } else if (c === '3') {
+      const j = await k({ do: 'sent' });
+      if (!j || !j.out || !j.out.length) out('(nothing sent)', 'dim');
+      else for (const m of j.out) out(`#${m.id}  ${when(m.t)}  to ${m.to}  [${m.from}]  ${m.text}`, 'dim');
+    } else if (c === '4') {
+      const id = (await ask('delete message #:')).trim();
+      const j = await k({ do: 'delete', id: Number(id) });
+      out(j && j.ok ? `Deleted #${id}. Players who already got it keep their copy.` : 'NO CARRIER.', j && j.ok ? 'dim' : 'err');
+    } else if (c === '0') { out('Keeper logged out.', 'dim'); return true; }
+  }
+}
+
+// Anyone logged in can leave a message for whoever is on the other end.
+async function leaveMessage() {
+  const op = ((await ask('your operator ID (OP-0000):')).trim() || '').toUpperCase();
+  const text = (await ask('message:')).trim();
+  if (!text) return;
+  const r = await post('reply', { op, text: text.slice(0, 280) });
+  out(r && r.ok ? 'Sent. The relay doesn\'t say whether anyone has read it.' : (r && r.note) || 'NO CARRIER. Messages need the station server, and a real operator ID.', r && r.ok ? 'dim' : 'err');
+}
 
 async function login() {
   await slow(['', 'KELDA ROCK RELAY  v1.2   (c) Halyard Interactive 1997', 'line restored from an archive copy, 2026. the original line was cut 14-Nov-1997 00:01.', ''], 'dim');
   for (let tries = 0; ; tries++) {
     const u = await ask('login:');
     const p = await ask('password:', { secret: true });
+    if (u.trim().toLowerCase() === 'keeper') { if (await keeper(p)) return 'keeper'; continue; }
     if (checkLogin(u, p)) return;
     out('Login incorrect.', 'err');
     if (tries === 2) out('(she never wrote it down anywhere a person could read it straight)', 'dim');
@@ -106,15 +154,20 @@ async function who() {
   out(r ? `Operators who have broadcast the sentence on this relay: ${r.n}.` : 'NO CARRIER. Only you, as far as this copy knows.', 'dim');
 }
 
-await login();
+const role = await login();
+if (role === 'keeper') out('Connection closed.', 'dim');
+else await mainMenu();
+async function mainMenu() {
 await motd();
 for (;;) {
-  await slow(['', '[1] BROADCAST THE SENTENCE   [2] CHECK A FRAGMENT TAG   [3] WHO\'S BEEN ON THE RELAY   [0] LOG OUT'], '');
+  await slow(['', '[1] BROADCAST THE SENTENCE   [2] CHECK A FRAGMENT TAG   [3] WHO\'S BEEN ON THE RELAY   [4] LEAVE A MESSAGE   [0] LOG OUT'], '');
   const c = (await ask('#')).trim();
   if (c === '1' && (await broadcast()) === 'done') break;
   else if (c === '2') await checkTag();
   else if (c === '3') await who();
+  else if (c === '4') await leaveMessage();
   else if (c === '0') { out('Connection closed.', 'dim'); break; }
+}
 }
 </script>
 </body></html>

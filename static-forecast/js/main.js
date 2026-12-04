@@ -15,6 +15,7 @@ import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, insta
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding, relayEnding } from './endings.js';
 import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
+import { installRelayMessages, tickRelayMessages } from './relaymsg.js';
 import { beginVisit, rollOdd, greeting, notePosition, touchVisit, sawOdd, K3401 } from './visits.js';
 
 const params = new URLSearchParams(location.search);
@@ -688,6 +689,7 @@ function frame(now) {
     } else inp.takeMouse();
     if (DEV) devKeys();
   }
+  tickRelayMessages(G);
   G.ui.tick(dt);
   G.ui.hud(G);
   tickBrowser(G);
@@ -738,6 +740,7 @@ async function boot() {
   installPrint(G);
   consoleGreeting(G.save.opId);
   drawFavicon(G.save.night);
+  installRelayMessages(G);
   fetch('api/realfog').then((r) => (r.ok ? r.json() : null)).then((j) => { G.realFog = !!(j && j.fog); }).catch(() => {});
   if (DEV) console.info('[dev] Shift+1..9 levels, Shift+B below, Shift+N next night, Shift+L read all, Shift+V weather');
   requestAnimationFrame(frame);

@@ -10,8 +10,8 @@
 // which is never served.
 
 import { createServer } from 'node:http';
-import { createHmac, createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
+import { readFile, writeFile, mkdir, rename, stat } from 'node:fs/promises';
 import { join, normalize, extname, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +28,40 @@ if (SENTENCE.length !== 64) console.warn(`sentence.txt has ${SENTENCE.length} wo
 // counts how many have got it right. In memory: a restart starts the count again.
 const SENTENCE_HASH = createHash('sha256').update(SENTENCE.join(' ').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim().split(/\s+/).join(' ')).digest('hex');
 let relayCount = 0;
+
+// ---------------------------------------------------------------- the keeper
+// The person running the game can log in on the relay terminal (halyard/relay.html, login
+// "keeper") with KELDA_KEEPER_TOKEN and talk to players: messages to everyone or to one
+// operator arrive in the game over the radio and on the terminal, and players can reply.
+// Without the token set, keeper login is switched off. Messages are kept in server/data/,
+// which is never served; replies store only the operator ID, the time and the text.
+const KEEPER = process.env.KELDA_KEEPER_TOKEN || '';
+const DATA = join(HERE, 'data'), STORE = join(DATA, 'relay.json');
+let relay = { next: 1, out: [], inbox: [] };
+try { relay = { ...relay, ...JSON.parse(await readFile(STORE, 'utf8')) }; } catch { /* first run */ }
+let saving = Promise.resolve();
+const saveRelay = () => (saving = saving.then(async () => {
+  await mkdir(DATA, { recursive: true });
+  await writeFile(STORE + '.tmp', JSON.stringify(relay)); await rename(STORE + '.tmp', STORE);
+}).catch((e) => console.error('relay store:', e.message)));
+const clean = (t, n) => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const OP_RE = /^OP-\d{4}$/;
+const keeperFails = new Map();
+function keeperOk(req, ip) {
+  const f = keeperFails.get(ip) || { n: 0, t: Date.now() };
+  if (Date.now() - f.t > 15 * 60_000) { f.n = 0; f.t = Date.now(); }
+  if (!KEEPER || f.n >= 5) return false;
+  const a = Buffer.from(String(req.headers['x-keeper-token'] || '')), b = Buffer.from(KEEPER);
+  const ok = a.length === b.length && timingSafeEqual(a, b);
+  if (!ok) { f.n++; keeperFails.set(ip, f); }
+  return ok;
+}
+async function body(req) {
+  if (req.method !== 'POST') return {};
+  let raw = '';
+  for await (const c of req) { raw += c; if (raw.length > 4096) throw new Error('too big'); }
+  try { return JSON.parse(raw); } catch { return {}; }
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -95,6 +129,48 @@ async function api(req, res, url, route) {
       return json(res, 200, { ok: true, n: ++relayCount });
     }
     case 'relaycount': return json(res, 200, { n: relayCount });
+    case 'messages': {
+      // What the keeper has said to everyone, or to this operator, since the last one seen.
+      const since = Number(url.searchParams.get('since')) || 0;
+      const list = relay.out.filter((m) => m.id > since && (m.to === 'all' || m.to === op)).slice(-20).map(({ id, t, text, from }) => ({ id, t, text, from }));
+      return json(res, 200, { messages: list });
+    }
+    case 'reply': {
+      const b = await body(req);
+      const who = String(b.op || ''), text = clean(b.text, 280);
+      if (!OP_RE.test(who) || !text) return json(res, 400, { ok: false });
+      const hour = Date.now() - 3600_000;
+      if (relay.inbox.filter((m) => m.op === who && m.t > hour).length >= 5) return json(res, 429, { ok: false, note: 'The relay is busy. Try later.' });
+      relay.inbox.push({ id: relay.next++, t: Date.now(), op: who, text });
+      if (relay.inbox.length > 1000) relay.inbox.splice(0, relay.inbox.length - 1000);
+      saveRelay();
+      return json(res, 200, { ok: true });
+    }
+    case 'keeper': {
+      if (!keeperOk(req, ip)) return json(res, 403, { ok: false, note: KEEPER ? 'Login incorrect.' : 'Keeper login is switched off on this server.' });
+      const b = await body(req);
+      switch (b.do) {
+        case 'check': return json(res, 200, { ok: true, inbox: relay.inbox.length, out: relay.out.length, relay: relayCount });
+        case 'inbox': return json(res, 200, { ok: true, inbox: relay.inbox.slice(-40) });
+        case 'sent': return json(res, 200, { ok: true, out: relay.out.slice(-40) });
+        case 'send': {
+          const to = String(b.to || 'all').trim().toUpperCase() === 'ALL' ? 'all' : String(b.to).trim().toUpperCase();
+          const text = clean(b.text, 400), from = clean(b.from, 40) || 'the relay';
+          if (!text || (to !== 'all' && !OP_RE.test(to))) return json(res, 400, { ok: false, note: 'Send to ALL or an operator ID like OP-1234.' });
+          const m = { id: relay.next++, t: Date.now(), to, text, from };
+          relay.out.push(m); if (relay.out.length > 200) relay.out.shift();
+          saveRelay();
+          return json(res, 200, { ok: true, message: m });
+        }
+        case 'delete': {
+          const id = Number(b.id);
+          relay.out = relay.out.filter((m) => m.id !== id); relay.inbox = relay.inbox.filter((m) => m.id !== id);
+          saveRelay();
+          return json(res, 200, { ok: true });
+        }
+        default: return json(res, 400, { ok: false });
+      }
+    }
     case 'verify': {
       // Lets the community check a fragment someone posts is real without the server revealing any other.
       const pos = Number(url.searchParams.get('pos')) - 1, sig = String(url.searchParams.get('sig') || '');
@@ -139,7 +215,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const m = url.pathname.match(/^(?:\/static-forecast)?\/api\/([a-z]+)$/);
-    if (m) return await api(req, res, url, m[1]);
+    if (m) return await api(req, res, url, m[1]).catch((e) => json(res, 400, { ok: false, note: e.message }));
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     return await staticFile(req, res, url.pathname);
   } catch (e) {
@@ -148,4 +224,5 @@ createServer(async (req, res) => {
 }).listen(PORT, () => {
   console.log(`Kelda Rock station server: http://localhost:${PORT}/static-forecast/`);
   if (SECRET.includes('dev-secret')) console.log('  (using the development secret; set KELDA_SECRET for a real deployment)');
+  console.log(KEEPER ? '  keeper login is on (relay terminal, login: keeper)' : '  keeper login is off (set KELDA_KEEPER_TOKEN to turn it on)');
 });
