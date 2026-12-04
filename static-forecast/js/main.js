@@ -66,6 +66,7 @@ const G = {
   flash: 0, tear: 0, rebuild: false, radioHeard: false, returnCount: 0, hudNote: '',
 };
 G.save = load() || defaultSave();
+store(G.save); // keep the operator ID stable across reloads, even before the first night
 beginVisit(G);
 G.input = new Input();
 G.input.bindTouchLook(canvas);
@@ -261,7 +262,7 @@ G.broadcast = (word, text, auto) => {
   G.say(auto ? 'Midnight. The forecast went out without you. It was signed E.L.' : `00:00. Broadcast: ${word}. ${text}`);
   if (lower.includes('edda')) { s.flags.eddaSaid = true; G.say('[the second voice] Don\'t. Not yet. Not until the last night.', 5); }
   if (lower.includes('unfinished')) { s.flags.unfinished = true; G.say('[the second voice] Everything here is unfinished. Sleep, and I\'ll show you where I left it.', 6); }
-  if (lower.includes(s.opId.toLowerCase())) { s.flags.opSaid = true; G.say(`[the second voice] ${s.opId}. That was my number, you know. They gave you my number.`, 6); }
+  if (lower.includes(s.opId.toLowerCase())) { s.flags.opSaid = true; G.say(`[the second voice] ${s.opId}. The station hands out numbers that were somebody else's first. Mine was OP-0001. Nobody remembers that either.`, 7); }
   if (lower.includes(BARO_WORD.toLowerCase())) {
     s.flags.quiet = true;
     G.say('The radio goes quiet. For the first time you can hear the sea properly.', 5);
@@ -341,7 +342,7 @@ G.toTitle = () => {
   G.ui.title();
 };
 
-// "New operator" keeps the station's memory of you; "Forget me completely" doesn't.
+// "Start over" keeps the station's log of your visits; "Clear everything" doesn't.
 G.eraseAndRestart = (all = false) => {
   const steady = G.save.settings.steady;
   wipe(all ? [] : ['kelda.visits']);

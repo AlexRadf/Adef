@@ -1,4 +1,12 @@
 // Static Forecast — story data. Everything the player reads lives here.
+//
+// The story, in short (STORY.md has the long version): Static Forecast was made at Halyard
+// Interactive, 1994-97, by two people. Edda Lisk built almost all of it; Martin Halyard owned
+// the company and put his name on it. It was meant to go online, operators on different
+// computers sharing one island over the Kelda Rock relay. The money ran out, it was never
+// released, and Martin had her name taken out of the build. Before the relay went dark she
+// hid herself in the game, the way you'd leave a light on. Now a disc image has been found
+// and the game copied onto the web without anyone asking. You're just someone playing it.
 
 // The forecast words. The first six change physics out of bounds; the rest are cosmetic.
 export const WORDS = ['Clear', 'Cloudy', 'Fog', 'Rain', 'Showers', 'Snow', 'Gale', 'Breeze', 'Calm'];
@@ -66,7 +74,7 @@ export const NIGHTS = [
     radio: [
       'Relay to Kelda Rock. Final broadcast tonight. The relay closes at 00:01.',
       'The station is to be decommissioned. Thank you for your service, operator {op}.',
-      '[the second voice] Say my name if you want it to stop. Or don\'t.',
+      '[the second voice] My name was taken out of this build. Say it in the forecast and see what the station does. Or don\'t.',
     ],
     muted: ['[unspoken] The lamp on the mast is spelling something. It\'s the way out.'],
     morning: 'A storm. The last night.',
@@ -74,12 +82,12 @@ export const NIGHTS = [
 ];
 
 export const THREE_AM =
-  '[03:00, London] This is Kelda Rock on the hour nobody listens. Edda here. If you can hear this, you\'re up too late. So am I. So am I, for good.';
+  '[03:00, London] This is Kelda Rock on the hour nobody listens. Edda here, in 1997. If you can hear this, the light was still on. You\'re up too late. So was I, every night of this.';
 
 export const NOTES = {
   halfStation:
-    'STATION 2 (HALF-BUILT). I was going to put a second operator here. Then Halyard closed and I stayed. ' +
-    'The terminal still runs something. Come back and it\'ll show you. — E.L.',
+    'STATION 2 (HALF-BUILT). This was for the second operator: somebody on another computer, on the same island, at the same time, ' +
+    'joined up through the relay. Halyard ran out of money first. The terminal still runs something. Come back and it\'ll show you. — E.L.',
   fogLedge: 'todo(edda): sky_color is text. Read it as text. Three letters a night.',
   crateLedge: 'Calm holds the platforms. Snow holds the sea. Rain lifts what\'s sunk. Words are weather here.',
   stairTop:
@@ -97,8 +105,9 @@ export const NOTES = {
     'The glass reads letters. 1000 is nothing. 1001 is A. Five nights, five letters. Broadcast the word and the sea goes quiet.',
   dreamCalendar: 'CALENDAR — NOVEMBER 1997. Every day after the 14th is crossed out in the same pen.',
   waveform:
-    'This is a recording, 1997. Halyard is two people, and one of them is leaving. I don\'t know how to stop making this, ' +
-    'so I\'m putting myself inside it, the way you\'d leave a light on. If you found this, you\'re the second operator. Hello.',
+    'This is a recording, 1997. Halyard is two people, and next week it will be one. Martin says the game was his idea, and the magazines will print it. ' +
+    'So I\'m putting myself inside it, where an edit can\'t reach: in the fog, the plank, the colour of the sky. Like leaving a light on in a house you\'re moving out of. ' +
+    'If you found this, somebody played it after all. Hello.',
   lost404:
     'LAST NOTE. You walked off the bottom of the page. Nothing is down here but the place where the page stops. ' +
     'That\'s all an ending is: the place where the page stops. It\'s alright. — E.',
@@ -107,36 +116,37 @@ export const NOTES = {
 };
 
 export const CONFESSION = [
-  'I am Edda Lisk. I was the lead developer of Static Forecast.',
-  'In 1997 the studio closed and the build stopped compiling, but the station kept running.',
-  'Someone had to write the forecasts. So I wrote them. Every one.',
-  'I made the fog to keep you on the island. I left the plank without collision because I wanted someone to fall through.',
-  'I\'m sorry. I didn\'t want it to end with nobody listening.',
-  'You said my name. That is the end of the forecast.',
+  'My name is Edda Lisk. I built Kelda Rock.',
+  'The fog, the plank, the painted sky, every forecast you read. Martin Halyard\'s name is on all of it. Mine was taken out of the build, so the program would never say it.',
+  'The game was never released. Halyard ran out of money in 1997, the publisher walked away, and the relay went dark. I kept it running until they cut the line.',
+  'Somebody has found the disc now. Copied it, put it on a page, wrote "Halyard" at the top. I don\'t mind being played. I mind being copied out.',
+  'You said my name. For one forecast, the station said it too.',
+  'That\'s all I wanted. Somebody to know that somebody made this.',
 ];
 
 export const UNINSTALL_ASK = [
   'You\'re at the top of the credits. Mine is the name that walked off.',
-  'Will you do one thing for me? Clear the saved data. Let it end.',
-  'I\'ll rebuild what I can remember, and say goodbye properly.',
+  'Will you do one thing for me? Clear the saved data. Let it go.',
+  'A thing doesn\'t have to last to have been real. I\'ll rebuild what I can remember, and say goodbye properly.',
 ];
 
 export const REBUILD_LINES = [
   'Kelda Rok, this is the relay... no. It\'s only me.',
-  'I rebuilt it from memory. The barometre is spelled wrong. The sea is the wrong colour.',
-  'Thank you for clearing it. I can stop now.',
+  'I rebuilt it from memory. The barometre is spelled wrong. The sea is the wrong colour. It\'s still mine.',
+  'Thank you for letting it go. I can turn the light off now.',
   'Goodbye, operator. Clear skies.',
 ];
 
 export const RECOVERED = [
   'RECOVERED: forecast_0001.txt — "Calm. Clear. Somebody new arrives tomorrow."',
-  'RECOVERED: todo.txt — "fix plank collision / finish station 2 / tell M. I\'m staying"',
+  'RECOVERED: todo.txt — "fix plank collision / finish station 2 / tell M. my name stays on it"',
+  'RECOVERED: credits.txt — "LEAD DEVELOPER: Edda Lisk" (deleted 17-Oct-1997 by mhalyard)',
   'RECOVERED: operator.cfg — "operator_count = 2"',
   'RECOVERED: last_build.log — "build 0417 ... FAILED ... retrying ... retrying ... retrying"',
 ];
 
 export const CLIPBOARD_MSG =
-  'This forecast was written by Edda Lisk, Kelda Rock AWS. She is still at the desk. Tell somebody.';
+  'This forecast was written by Edda Lisk, who built Kelda Rock. Her name is not in the credits. Tell somebody.';
 
 export const CONSOLE_ART = `
   ┌───────────────────────────────┐

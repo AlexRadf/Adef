@@ -64,7 +64,7 @@ export function consoleGreeting(op) {
   console.log('%c' + CONSOLE_ART, 'color:#e0b030;font-family:monospace');
   console.log(
     `%cHello, ${op}. You opened the developer tools. So did I, once, and I never closed them.\n` +
-    '%cSome of the puzzles live in the page itself. Some of them live on the server, where you can\'t see them yet. — E.L.',
+    '%cThis copy was made without asking anyone. That\'s alright. Just read the credits it doesn\'t have. Some of the puzzles live in the page; some on the server. — E.L.',
     'color:#ff3fd0;font:14px monospace', 'color:#999;font:12px monospace');
 }
 
@@ -108,6 +108,8 @@ export function pageTakeover(stage) {
   }
   if (stage >= 1 && foot) foot.firstElementChild.textContent = '© 1994–1997 Halyard Interactive. Still here.';
   if (stage >= 2 && about) about.dataset.taken = '1';
+  const found = foot && foot.querySelector('.found');
+  if (stage >= 2 && found) found.textContent = 'Preserved from a 1997 disc image · copied without asking · made by Edda Lisk, whose name was taken off it · remember that much';
   if (stage >= 2 && nav) {
     const a = nav.querySelectorAll('a');
     if (a[3]) a[3].textContent = 'About (her)';

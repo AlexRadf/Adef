@@ -1,6 +1,11 @@
-// The station's memory of you. Kept apart from the save ("kelda.visits"), so starting over
-// with a new operator doesn't make her forget: only "Forget me completely" and the Uninstall
-// ending clear it. With the cut Memory option off, nothing new is written down.
+// The station's memory of you: a feature Edda wrote in 1997 so that nobody who came to the
+// island would be forgotten. Kept apart from the save ("kelda.visits"), so starting over with
+// a new operator doesn't clear it: only "Clear everything" and the Uninstall ending do. With
+// the cut Memory option off, nothing new is written down.
+//
+// It stays out of sight until the reveal (the first mirrored visit, or the first time you come
+// back as a new operator): no book, no lamp, no scratches, no "Last login", no greetings
+// about how long you were gone. Before that it only counts, quietly.
 //
 // It also decides, once per visit, which of the uncertain things are on the island tonight.
 // The roll is seeded by the visit number, so it holds across nights and reloads inside one
@@ -12,7 +17,7 @@ const VISIT_GAP = 30 * 60 * 1000; // a reload within half an hour is the same vi
 const DAY = 86400000;
 
 function blank() {
-  return { v: 1, count: 0, first: 0, last: 0, start: 0, log: [], ops: [], lastOp: null, endings: [], lastPos: null, seen: {} };
+  return { v: 1, count: 0, first: 0, last: 0, start: 0, log: [], ops: [], lastOp: null, endings: [], lastPos: null, seen: {}, revealed: false };
 }
 
 export function loadVisits() {
@@ -47,6 +52,9 @@ export const ODDITIES = [...ODD.map((o) => o.id), 'swapped', 'mirror', 'backward
 export const odditiesSeen = (G) => ODDITIES.filter((id) => (G.mem.seen[id] || 0) > 0).length;
 
 // Which visit this is, for the visit-shaped things. ?dev&visit=3 pretends.
+export const revealed = (G) => !!(G.mem && G.mem.revealed && G.save.settings.memory !== false);
+// The title screen waits until she has said it herself.
+export const revealedOnTitle = (G) => revealed(G) && !(G.visit && G.visit.reveal && !G.visit.greeted);
 export function visitNo(G) {
   const q = new URLSearchParams(location.search);
   if (q.has('dev') && q.get('visit')) return Number(q.get('visit')) || 1;
@@ -69,10 +77,6 @@ export function beginVisit(G) {
     radioAt: 40 + (hashStr(op + m.count) % 120),
     lastEnding: m.endings[m.endings.length - 1] || null,
   };
-  // the second visit is slightly wrong; the third is the other way round; after that the
-  // mirror comes back now and then
-  const n = visitNo(G);
-  G.visit.phase = n === 2 ? 'swapped' : n === 3 ? 'mirror' : n > 3 && rng(hashStr(op + '|mirror|' + n))() < 0.12 ? 'mirror' : null;
   if (fresh) {
     m.count += 1;
     m.start = now;
@@ -85,6 +89,12 @@ export function beginVisit(G) {
   if (m.ops.length > 8) m.ops.shift();
   m.lastOp = op;
   m.last = now;
+  // the second visit is slightly wrong; the third is the other way round; after that the
+  // mirror comes back now and then
+  const n = visitNo(G);
+  G.visit.phase = n === 2 ? 'swapped' : n === 3 ? 'mirror' : n > 3 && rng(hashStr(op + '|mirror|' + n))() < 0.12 ? 'mirror' : null;
+  // the first time the station lets on that it has been keeping a log
+  if (!m.revealed && (G.visit.phase === 'mirror' || G.visit.newOp) && G.save.settings.memory !== false) { m.revealed = true; G.visit.reveal = true; }
   rollOdd(G);
   store(G);
 }
@@ -136,34 +146,44 @@ export function rememberEnding(G, id) {
 }
 
 // ------------------------------------------------------------------ words
+// Everything she says here she recorded in 1997, for whoever might come back. She never knew
+// if anybody would.
 const days = (ms) => Math.max(1, Math.round(ms / DAY));
 const ENDING_ECHO = {
-  final: 'Last time you signed off properly. Clear skies. You came back anyway.',
-  fatal: 'Last time you said my name and everything stopped. It still rings in here.',
-  early: 'Last time you signed off on the second night. I kept your chair.',
+  final: 'Last time you let it end the way Martin wrote it. You came back anyway.',
+  fatal: 'Last time you said my name. The station still has it, somewhere in the dump.',
+  early: 'Last time you signed off on the second night. I don\'t blame you. I nearly did.',
   lost: 'Last time you fell off the bottom of the page. I didn\'t know anyone came back from there.',
-  offmap: 'Last time you rowed off the map. The fog closed. And here you are again.',
+  offmap: 'Last time you rowed off the map with my forecast. I hope it was right.',
 };
 
-// What she says when you arrive. Only once per visit, and only on a return.
+// What she says when you arrive. Only once per visit.
 export function greeting(G) {
   const v = G.visit, m = G.mem;
   if (!v || v.greeted || G.save.settings.memory === false || G.rebuild) return [];
-  if (!v.newOp && (!v.fresh || visitNo(G) < 2)) return [];
   v.greeted = true;
   const out = [];
   const voice = (t) => out.push('[the second voice] ' + t);
-  if (v.newOp) voice(`New number, same hands. ${v.prevOp} used to stand like that.`);
-  else if (v.gap < 6 * 3600000) voice('Back already. Good.');
-  else if (v.gap < 2 * DAY) voice('You came back. I wasn\'t sure.');
-  else if (v.gap < 14 * DAY) voice(`${days(v.gap)} days. I wrote the forecasts anyway.`);
-  else voice(`${days(v.gap)} days. I'd started to think that was the last of you.`);
-  if (v.lastEnding && ENDING_ECHO[v.lastEnding] && m.count > 2) voice(ENDING_ECHO[v.lastEnding]);
   if (v.phase === 'swapped') out.push('Something about the island is the wrong way round tonight. You can\'t say what.');
-  if (v.phase === 'mirror') voice('You came round the other side. Everything reads backwards from here. Almost everything.');
-  if (m.count === 7) voice('Seven visits. Nobody comes back seven times to a weather station.');
-  if (m.count === 13) voice('Thirteen. You know the island better than the people who built it now. Better than Martin did.');
-  if (isAnniversary()) voice('Fourteenth of November. The relay closed tonight. It closes every year.');
+  if (v.reveal) {
+    // the reveal: the station admits it has been keeping a log
+    if (v.newOp) voice(`New number. The station still knows you. It knew ${v.prevOp} too.`);
+    else voice('You came round the other side. Third time. Most people never come back once.');
+    voice('I should tell you. The station keeps a log of everyone who comes. Every visit. I wrote it that way in 1997.');
+    voice('Nobody kept a log of me. I didn\'t want that to happen to anyone else. It\'s in the book on the desk.');
+    return out;
+  }
+  if (!revealed(G) || (!v.fresh && !v.newOp)) return out;
+  if (v.phase === 'mirror') voice('The other side again. Everything reads backwards from here. Almost everything.');
+  if (v.newOp) voice(`New number. Same hands. The log has ${v.prevOp} on the back page.`);
+  else if (v.gap < 6 * 3600000) voice('Back already. Good. I left it on.');
+  else if (v.gap < 2 * DAY) voice('You came back. I recorded this line not knowing if anyone ever would.');
+  else if (v.gap < 14 * DAY) voice(`${days(v.gap)} days. The light stayed on. That\'s all it knows how to do.`);
+  else voice(`${days(v.gap)} days. Long enough to be forgotten. Not here.`);
+  if (v.lastEnding && ENDING_ECHO[v.lastEnding]) voice(ENDING_ECHO[v.lastEnding]);
+  if (m.count === 7) voice('Seven visits. Nobody comes back seven times to a game nobody released.');
+  if (m.count === 13) voice('Thirteen. You know this island better than anyone who ever had their name on it.');
+  if (isAnniversary()) voice('Fourteenth of November. The relay went dark tonight, in 1997. Thank you for being here for it.');
   return out;
 }
 
@@ -174,30 +194,30 @@ const fmt = (t) => {
 
 // The visitors' book on the desk: your visits in ink, and hers in pencil in the gaps.
 export function bookLines(G) {
-  if (G.save.settings.memory === false) return ['The pages are blank. Somebody has switched off the station\'s memory.', 'In pencil, very small, on the inside cover: "it\'s alright. I\'ll remember for both of us."'];
+  if (G.save.settings.memory === false) return ['The pages are blank. Somebody has switched off the station\'s memory.', 'In pencil, on the inside cover: "that\'s alright. Not everything has to be kept."'];
   const m = G.mem, out = [];
   let prev = null;
   for (const e of m.log.slice(-10)) {
     if (prev && e.t - prev.t > DAY) {
       const mid = prev.t + (e.t - prev.t) / 2;
-      out.push(`   (pencil) ${fmt(mid)} — E.L. — ${PENCIL[hashStr(String(mid)) % PENCIL.length]}`);
+      out.push(`   (station) ${fmt(mid)} — no operator — ${PENCIL[hashStr(String(mid)) % PENCIL.length]}`);
     }
     out.push(`${fmt(e.t)} — ${e.op} — signed in, night ${e.night}`);
     prev = e;
   }
   const others = m.ops.filter((o) => o !== G.save.opId);
-  if (others.length) out.push(`On the back page, crossed out: ${others.join(', ')}. Underneath: "same person."`);
-  if (m.count >= 5) out.push('The first page is older than the rest. 14 Nov 1997, 23:58 — E.L. — last entry. The ink has been gone over many times.');
+  if (others.length) out.push(`On the back page: ${others.join(', ')}. Underneath, in pencil: "same person. still counts."`);
+  out.push('The first page is older than the rest: 14 Nov 1997, 23:58 — E. Lisk — built this. The ink has been gone over many times, as if to keep it from fading.');
   return out;
 }
-const PENCIL = ['kept the station', 'nobody came. wrote the forecast', 'fog. stayed in', 'walked the bar', 'kept the kettle on', 'talked to the radio', 'waited'];
+const PENCIL = ['light left on', 'forecast sent anyway', 'fog. lamp left on', 'kettle kept warm', 'relay silent. light left on', 'waited'];
 
 // What the lantern says about where you were standing when you left.
 export function lanternLine(G) {
   const p = G.visit.prevPos;
   const ago = p ? Date.now() - p.t : 0;
   const when = ago < 3600000 ? 'a little while ago' : ago < DAY ? 'earlier today' : `${days(ago)} day${days(ago) > 1 ? 's' : ''} ago`;
-  return [`This is where you were standing when you left, ${when}.`, 'I put a lamp down so you could find your place again.'];
+  return [`This is where you were standing when you left, ${when}.`, 'The station put a lamp down so you could find your place again. She wrote it to do that, for anyone. Nobody did it for her.'];
 }
 
 export const RADIO_ODD = [
@@ -211,7 +231,7 @@ export const RADIO_ODD = [
 // The title screen's "Last login" line, like a terminal's. Empty on a first visit.
 export function lastLogin(G) {
   const m = G.mem, e = m.log[m.log.length - 2];
-  if (!e || G.save.settings.memory === false) return '';
+  if (!e || !revealedOnTitle(G)) return '';
   const d = new Date(e.t);
   const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -222,7 +242,8 @@ export const NOTE_3401 = 'If you can read this, the world has turned round. Tune
 export const K3401 = [
   '[3401 kHz. Her voice, close, no static at all]',
   'This is the side of the station you can only see in the glass. I recorded it the night the relay closed.',
-  'Martin will say the game was finished. It wasn\'t. Nothing I loved ever was. I kept adding rooms so I\'d never reach the end of it.',
+  'Martin will say the game was his. Then it will be nobody\'s: a disc in a drawer. One day somebody will find it and copy it like weather, without asking where it came from.',
+  'I don\'t mind being copied. I mind being copied out.',
   'There\'s a sentence I never finished. I gave every operator one word of it, so nobody could finish it without the others.',
-  'If you\'re hearing this, you came back three times. That\'s more than anyone. Fish the lake. Find the others. Read it to me.',
+  'If you\'re hearing this, you came back three times. Fish the lake. Find the others. Put my sentence back together, and say who made this.',
 ];

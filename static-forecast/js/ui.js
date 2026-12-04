@@ -1,7 +1,7 @@
 // DOM overlays: cards, the forecast terminal, menus, settings (and what's past the end of them),
 // the title screen, the photosensitivity warning, subtitles and the HUD.
 import { WORDS, NIGHTS, RECOVERED } from './data.js';
-import { lastLogin, odditiesSeen, ODDITIES } from './visits.js';
+import { lastLogin, odditiesSeen, ODDITIES, revealedOnTitle } from './visits.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -157,7 +157,7 @@ export class UI {
     const G = this.G, s = G.save;
     const corrupt = s.corrupted;
     const label = s.flags.finalDone ? 'Night 5, again' : s.night > 1 || s.forecasts.length ? `Continue — night ${s.night}` : 'Begin the first night';
-    const odd = G.mem ? odditiesSeen(G) : 0;
+    const odd = revealedOnTitle(G) ? odditiesSeen(G) : 0;
     const seen = [s.endings.length ? `Endings: ${s.endings.length} of 6` : '', odd ? `Oddities: ${odd} of ${ODDITIES.length}` : ''].filter(Boolean);
     const seenHtml = seen.length ? `<p class="small">${seen.join(' · ')}</p>` : '';
     const el = this.panel(`<h1 class="${corrupt ? 'corrupt' : ''}" data-text="STATIC FORECAST">${corrupt ? 'ST&#x2591;TIC F&#x2593;RECAST' : 'STATIC FORECAST'}</h1>
@@ -174,7 +174,7 @@ export class UI {
     el.querySelector('.go').addEventListener('click', () => { this.close(el); G.audio.start(); G.beginNight(); });
     el.querySelector('.settings').addEventListener('click', () => this.settings());
     el.querySelector('.erase').addEventListener('click', async () => {
-      const ok = await this.card({ title: 'New operator', lines: ['This clears your saved nights and gives you a new operator ID. Only this game\'s data is touched.', 'Forgetting you completely also clears what the station remembers about your visits.'], buttons: [{ label: 'Clear and start over', value: 'new' }, { label: 'Forget me completely', value: 'all' }, { label: 'Cancel', value: false }] });
+      const ok = await this.card({ title: 'New operator', lines: ['Start over clears your saved nights and gives you a new operator ID. Clear everything removes all of this game\'s data from this browser. Nothing else is touched.'], buttons: [{ label: 'Start over', value: 'new' }, { label: 'Clear everything', value: 'all' }, { label: 'Cancel', value: false }] });
       if (ok) G.eraseAndRestart(ok === 'all');
     });
     const rec = el.querySelector('.recover');

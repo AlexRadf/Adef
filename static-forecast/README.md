@@ -55,10 +55,11 @@ Touch devices get on-screen buttons and drag-to-look.
 - Location is never requested. "Real fog" is decided by the server, from the island's own
   coordinates, never yours.
 - Erasing data only touches this game's `kelda.*` keys in localStorage.
-- The station remembers your visits (`kelda.visits`: dates, operator IDs, where you stood),
-  only in your browser. **New operator** keeps that memory; **New operator → Forget me
-  completely** clears it, and so does the Uninstall ending. With the Memory setting off,
-  nothing new is written.
+- The station keeps a log of your visits (`kelda.visits`: dates, operator IDs, where you
+  stood) in your browser only; nothing is sent anywhere. The game doesn't show it until a
+  story moment reveals it. **New operator → Start over** keeps it; **New operator → Clear
+  everything** removes it, as does the Uninstall ending. With the Memory setting off, nothing
+  new is written. It's documented here so that nobody has to take the game's word for it.
 
 ## What lives where
 
@@ -113,6 +114,10 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 
 **Settings → Graphics: simple** turns off the atmosphere pass and shadows, for slow machines.
 
+## Story
+
+[STORY.md](STORY.md) is the full story and the rules for writing more of it (all spoilers).
+
 ## Spoilers
 
 <details><summary>The secrets, the routes and the endings</summary>
@@ -132,8 +137,10 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 - **The sky colours** of the five nights, read as ASCII, are the Halyard archive password.
 - **The Morse lamp** on night 5 gives coordinates. Row there with the oars; keep rowing until
   the position overflows; retrace your nights on the Mirrored Island to reach your desk.
-- **She remembers you.** Every visit is written in the visitors' book on the desk, in ink, with
-  her pencilled entries in the gaps between. A lamp marks where you were standing when you
+- **The station keeps a log**, quietly at first. On the first mirrored visit (or when you come
+  back as a new operator) she admits it and why, and only then do these appear: every visit is
+  written in the visitors' book on the desk, with the station's own "light left on" entries
+  in the gaps between. A lamp marks where you were standing when you
   last left. Coming back, she says how long you were gone and mentions how your last ending
   went. Starting over as a new operator doesn't fool her ("New number, same hands"). The title
   screen shows your last login. Visits 7 and 13, and 14 November, get their own lines.

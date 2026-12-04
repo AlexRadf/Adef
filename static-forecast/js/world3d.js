@@ -8,7 +8,7 @@ import { morseLampAt } from './browser.js';
 import { terrain, grass, pines, ridges, water, halo, smoke, fbm, setWind } from './nature.js';
 import { slot, instancedSlot } from './assets.js';
 import { NIGHTS, NOTES, CREDIT_LINES } from './data.js';
-import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401 } from './visits.js';
+import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401, revealed } from './visits.js';
 
 const PI = Math.PI, D2R = PI / 180;
 export const yawFor = (bearing) => -bearing * D2R;
@@ -302,13 +302,15 @@ export function island(G) {
   L.ghost = figure('#8a9ab8', 0.38); L.ghost.position.set(1.2, -0.3, -1.65); L.ghost.rotation.y = PI; add(L, L.ghost);
 
   // ---- what the station remembers, and what is only sometimes here (visits.js)
-  const odd = (!rebuild && G.odd) || new Set(), visit = G.visit || {};
-  // the visitors' book, always on the desk
+  const odd = (!rebuild && G.odd) || new Set(), visit = G.visit || {}, known = !rebuild && revealed(G);
+  // the visitors' book: on the desk once the station has admitted it keeps one
+  if (known) {
   add(L, block(1.85, 0.75, -2.35, 0.3, 0.05, 0.22, '#5a2a20'));
   add(L, block(1.85, 0.801, -2.35, 0.27, 0.005, 0.2, '#e8dfc8'));
   thing(L, [1.6, 0.7, -2.6], [2.15, 1.0, -2.05], 'Read the visitors\' book', (g) => g.ui.card({ title: 'Visitors\' book', lines: bookLines(g), cls: 'mono' }), () => !rebuild);
+  }
   // where you were standing when you left last time
-  if (visit.fresh && visit.prevPos && !rebuild && Math.hypot(visit.prevPos.x, visit.prevPos.z) < fogR - 2) {
+  if (known && visit.fresh && visit.prevPos && Math.hypot(visit.prevPos.x, visit.prevPos.z) < fogR - 2) {
     const { x: lx, z: lz } = visit.prevPos, ly = L.heightAt(lx, lz);
     add(L, block(lx, ly, lz, 0.16, 0.05, 0.16, '#2a2a2a')); add(L, block(lx, ly + 0.05, lz, 0.12, 0.2, 0.12, '#ffd890', { emissive: '#ffb050' }));
     add(L, block(lx, ly + 0.25, lz, 0.16, 0.04, 0.16, '#2a2a2a'));
@@ -359,7 +361,7 @@ export function island(G) {
     L.hutDark = true;
   }
   // scratches in the doorframe, one for each visit
-  {
+  if (known) {
     const n = Math.min(visitNo(G), 25), c = document.createElement('canvas'); c.width = 64; c.height = 64;
     const g = c.getContext('2d'); g.strokeStyle = 'rgba(40,24,14,0.85)'; g.lineWidth = 2;
     for (let i = 0; i < n; i++) {
@@ -370,7 +372,7 @@ export function island(G) {
     }
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
     m.position.set(0.88, 1.15, 3.012); add(L, m);
-    if (!rebuild) thing(L, [0.65, 0.9, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
+    thing(L, [0.65, 0.9, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
   }
   // a note on the back of the hut in mirror writing, from the second visit on.
   // It only reads properly when the world has turned round.
