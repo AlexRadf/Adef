@@ -75,7 +75,7 @@ Touch devices get on-screen buttons and drag-to-look.
 | `physics3d.js` | AABB physics: heightfield ground, step-up, one-way platforms, pushables, moving platforms |
 | `gfx.js` | three.js helpers: blocks, signs, sky dome, rocks, particles |
 | `ui.js` | Panels, terminal, settings (including the cut ones), HUD and compass |
-| `endings.js` | The six endings |
+| `endings.js` | The seven endings |
 | `tidewater.js` | TIDEWATER, the fishing game hidden in the half-built station (2D, on the terminal) |
 | `levels.js` | Below the Page (2D, on its own canvas under the game window) |
 | `lost404.js` | The playable 404 page (2D: the words are platforms) |
@@ -177,8 +177,9 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
   that, a visit is mirrored now and then. A visit is a return after more than 30 minutes away;
   `?dev&visit=3` pretends.
 - **Scratches in the doorframe**, one per visit.
-- **Oddities: N of 11** on the title screen counts the sometimes-things, the swapped and
-  mirrored visits, the mirror note and 3401.
+- **Oddities: N of 15** on the title screen counts the seven sometimes-things, the swapped and
+  mirrored visits, the mirror note, 3401, and four chapter finds: the tape, the pigpen,
+  Martin's letter and the candle. **Endings: N of 7** sits beside it.
 - **Things that are only sometimes there,** rolled once per visit and per night, and rarer each
   time you've seen them: a figure at the end of the dock that's gone when you get close; a
   second mug of tea on the desk; small footprints from the hut into the fog on that night's
@@ -218,5 +219,6 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 ## Testing
 
 There is no automated suite for this game yet. It was checked end to end in headless
-Chromium (Playwright, SwiftShader WebGL): every instrument, every area transition, all six
-endings, the download, the 404 page, TIDEWATER against the server, and the archive password.
+Chromium (Playwright, SwiftShader WebGL): every instrument, every area transition, all seven
+endings, the download, the 404 page, TIDEWATER against the server, the archive password, the
+visit phases and chapters, the relay puzzle and the keeper console.
