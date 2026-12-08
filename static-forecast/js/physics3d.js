@@ -1,7 +1,7 @@
 // First-person physics: an upright box body against axis-aligned boxes and an optional
 // heightfield. Solids are { min:[x,y,z], max:[x,y,z], oneWay?, active?, push?, vel? }.
 // gdir is gravity's sign: +1 normal, -1 for Under the Island.
-export const GRAVITY = 14, JUMP_V = 5.2, WALK = 3.2, SPRINT = 5.2, STEP = 0.36;
+export const GRAVITY = 22, JUMP_V = 6.4, WALK = 3.2, SPRINT = 5.2, STEP = 0.36;
 
 export const isOn = (s) => (s.active === undefined ? true : typeof s.active === 'function' ? s.active() : s.active);
 

@@ -20,7 +20,7 @@ export function below(G, viewW) {
     const p = G2.player;
     if (p.y > 230) {
       if (p.x > w - 140) G2.lost404();
-      else { p.x = 30; p.y = 30; p.vx = p.vy = 0; G2.msg('You fall back up to the top of the cliff. Pages are like that.'); }
+      else { p.x = 30; p.y = 30; p.vx = p.vy = 0; }
     }
   };
   L.draw = (ctx, G2) => {

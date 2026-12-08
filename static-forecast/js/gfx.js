@@ -102,8 +102,9 @@ export function skyDome() {
         vec3 d = normalize(vP);
         vec3 c = skyCol(d);
         float a = atan(d.z, d.x);
-        float s = smoothstep(0.995, 1.0, abs(sin(a * 6.0))) * smoothstep(0.02, 0.3, d.y) * seams;
-        gl_FragColor = vec4(c + s * vec3(0.25), 1.0);
+        // the painted dome's seams: hairlines high overhead, only on a clear night, easy to miss
+        float s = smoothstep(0.9992, 1.0, abs(sin(a * 6.0))) * smoothstep(0.45, 0.85, d.y) * seams;
+        gl_FragColor = vec4(c + s * vec3(0.045), 1.0);
         #include <colorspace_fragment>
       }`,
   });

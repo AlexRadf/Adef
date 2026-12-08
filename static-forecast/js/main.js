@@ -13,6 +13,8 @@ import { BUILDERS, nightData, yawFor, TUNE } from './world3d.js';
 import { below } from './levels.js';
 import { tickBrowser, setTitleForNight, consoleGreeting, installClipboard, installPrint, pageTakeover, whisper, londonHour, drawFavicon } from './browser.js';
 import { finalBroadcast, fatalException, creditsTooEarly, uninstallAsk, offTheMapEnd, recordEnding, relayEnding } from './endings.js';
+import { Music } from './music.js';
+import { stationNight } from './station.js';
 import { startTidewater, updateTidewater, drawTidewater } from './tidewater.js';
 import { startLost } from './lost404.js';
 import { installRelayMessages, tickRelayMessages } from './relaymsg.js';
@@ -73,6 +75,7 @@ G.input = new Input();
 G.input.bindTouchLook(canvas);
 G.audio = new Audio();
 G.audio.muted = G.save.settings.muted;
+G.music = new Music(G.audio);
 G.ui = new UI(G);
 window.KELDA = DEV ? G : undefined;
 
@@ -82,6 +85,14 @@ G.msg = (text) => G.ui.msg(text);
 G.steady = () => G.save.settings.steady;
 G.toggleMute = () => { const st = G.save.settings; st.muted = !st.muted; G.audio.setMuted(st.muted); G.persist(); };
 G.bearing = () => (((-G.yaw / D2R) % 360) + 360) % 360;
+// Fade the picture to black, do something while it's black, and fade back in.
+const fadeEl = document.getElementById('fade');
+G.fade = (on, secs = 0.8) => { fadeEl.style.transitionDuration = `${G.steady() ? Math.min(secs, 0.4) : secs}s`; fadeEl.style.opacity = on ? '1' : '0'; };
+G.fadeTo = (cb, secs = 0.8, hold = 0.25) => {
+  if (G.fading) return;
+  G.fading = true; G.fade(true, secs);
+  setTimeout(() => { cb(); setTimeout(() => { G.fading = false; G.fade(false, secs); }, hold * 1000); }, secs * 1000);
+};
 
 // ------------------------------------------------------------------ pointer lock (Esc always gets you a menu)
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -159,15 +170,17 @@ G.go = (id, opts = {}) => {
     G.player = null;
     placeCamera(0);
   }
-  if (opts.msg) G.msg(opts.msg);
   if (id !== 'island' && id !== 'below') G.save.flags['seen_' + id] = true;
   G.persist();
 };
 
 // ------------------------------------------------------------------ nights
-G.beginNight = () => showLoading(G.save.night === 3 ? 2.6 : 1.4, startNight);
+G.beginNight = (fromBed) => {
+  if (G.save.night === 3) { G.fade(false, 0.3); showLoading(2.6, () => startNight(true)); return; }
+  startNight(fromBed);
+};
 
-function startNight() {
+function startNight(fromBed) {
   const s = G.save;
   if (!s.firstNight) s.firstNight = new Date().toISOString().slice(0, 10);
   G.readings = new Set();
@@ -185,21 +198,18 @@ function startNight() {
   setTitleForNight(G);
   pageTakeover(s.night >= 5 ? 2 : s.night >= 4 ? 1 : 0);
   whisper(s.opId);
+  stationNight(G);
   G.persist();
   G.go('island');
-  G.say(`Night ${s.night}. 20:00. Weather tonight: ${s.weather}.`);
-  if (s.night === 1 && !s.forecasts.length) G.say('Read the five instruments, write the forecast at the terminal, broadcast by midnight, then sleep.', 7);
-  if (s.night === 5) G.say('The mast lamp is blinking. Slower than a fault. Faster than a storm.', 6);
+  if (fromBed) wakeUp();
   for (const l of greeting(G)) G.say(l, 6);
   if (G.visit && G.visit.phase === 'mirror') sawOdd(G, 'mirror');
-  if (!touch) G.msg('Click the window to look around. Esc for the menu.');
 }
 
 G.readInstrument = (name, text) => {
   G.readings.add(name);
   G.audio.blip(660, 0.05);
   G.say(text);
-  if (name === 'wind' && G.save.night === 4) G.say('That isn\'t a bearing. That\'s past the end of the compass.');
 };
 
 G.useRadio = async () => {
@@ -229,8 +239,8 @@ G.useRadio = async () => {
         await G.ui.card({ title: '3401 kHz', lines: K3401 });
         return;
       }
-      if (n === TUNE) { G.tunedFreq = 1040; G.go('radio', { msg: 'The signal opens up and you fall into it. Inside, the waveform is the ground. Q and R retune it.' }); }
-      else G.msg(`${isNaN(n) ? '...' : n + ' kHz'}: static.`);
+      if (n === TUNE) { G.tunedFreq = 1040; G.go('radio', {}); }
+      else G.audio.blip(90, 0.4, 'sawtooth', 0.02);
       return;
     }
     if (v !== 'listen') return;
@@ -260,14 +270,11 @@ G.broadcast = (word, text, auto) => {
     finalBroadcast(G, word, text);
     return;
   }
-  G.say(auto ? 'Midnight. The forecast went out without you. It was signed E.L.' : `00:00. Broadcast: ${word}. ${text}`);
   if (lower.includes('edda')) { s.flags.eddaSaid = true; G.say('[the second voice] Don\'t. Not yet. Not until the last night.', 5); }
   if (lower.includes('unfinished')) { s.flags.unfinished = true; G.say('[the second voice] Everything here is unfinished. Sleep, and I\'ll show you where I left it.', 6); }
   if (lower.includes(s.opId.toLowerCase())) { s.flags.opSaid = true; G.say(`[the second voice] ${s.opId}. The station hands out numbers that were somebody else's first. Mine was OP-0001. Nobody remembers that either.`, 7); }
   if (lower.includes(BARO_WORD.toLowerCase())) {
     s.flags.quiet = true;
-    G.say('The radio goes quiet. For the first time you can hear the sea properly.', 5);
-    G.say('Down at the dock, someone has left oars in the boat.', 5);
   }
   if (londonHour() === 3) { s.flags.threeAm = true; G.say(THREE_AM, 9); }
   if (night === 2 && word === 'Fog' && text === NIGHTS[1].prefill.text) G.say('Relay: Received. Thank you, operator. Or whoever.', 4);
@@ -275,23 +282,64 @@ G.broadcast = (word, text, auto) => {
 };
 
 G.sleep = async () => {
-  if (G.rebuild) { G.msg('Not yet. Listen to the radio.'); return; }
-  if (!G.broadcastSent) { G.msg('Not until the forecast\'s out.'); return; }
+  if (G.rebuild || !G.broadcastSent) return;
   const s = G.save;
-  if (s.flags.unfinished && !s.flags.dreamSeen) { s.flags.dreamSeen = true; G.go('dream', { msg: 'You fall asleep, and somebody else\'s memory is waiting.' }); return; }
-  if (s.night >= 5) return;
-  if (s.settings.memory) s.footprints[s.night] = [...G.footprintsTonight];
-  const word = G.pendingWeather || s.weather;
-  s.weather = word;
-  s.night += 1;
-  G.persist();
-  const nd = NIGHTS[s.night - 1];
-  await G.ui.card({
-    title: `Morning. Night ${s.night} ahead.`,
-    lines: [`Verification: you forecast ${word}. Observed: ${word}. Accuracy 100%.`, 'It always is.', nd.morning],
+  if (G.scene !== 'play' || s.night >= 5 && !(s.flags.unfinished && !s.flags.dreamSeen)) return;
+  goToBed(() => {
+    if (s.flags.unfinished && !s.flags.dreamSeen) { s.flags.dreamSeen = true; G.go('dream', {}); G.fade(false, 1.6); return; }
+    if (s.settings.memory) s.footprints[s.night] = [...G.footprintsTonight];
+    s.weather = G.pendingWeather || s.weather;
+    s.night += 1;
+    G.persist();
+    G.beginNight(true);
+    G.fade(false, 2.2);
   });
-  G.beginNight();
 };
+
+// ------------------------------------------------------------------ getting into bed, and getting up
+// A short camera move, no words: sit on the edge of the bunk, lie back, the picture goes dark.
+const ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const lerpA = (a, b, t) => a + ((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * t;
+function goToBed(then) {
+  const p = G.body;
+  G.scene = 'cine';
+  const from = { x: p.x, y: p.y + 1.55, z: p.z, yaw: G.yaw, pitch: G.pitch, roll: 0 };
+  const sit = { x: -2.75, y: 1.05, z: 0.95, yaw: yawFor(270), pitch: -0.25, roll: 0 };
+  const lie = { x: -3.3, y: 0.82, z: 0.45, yaw: yawFor(180), pitch: 1.25, roll: 0.12 };
+  const L = G.level;
+  G.cine = {
+    t: 0,
+    update(dt) {
+      const t = (this.t += dt);
+      const a = t < 1.3 ? from : sit, b = t < 1.3 ? sit : lie, k = t < 1.3 ? ease(t / 1.3) : ease((t - 1.3) / 1.6);
+      camera.position.set(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+      camera.rotation.set(a.pitch + (b.pitch - a.pitch) * k, lerpA(a.yaw, b.yaw, k), a.roll + (b.roll - a.roll) * k);
+      if (t > 1.3 && !this.creak) { this.creak = true; G.audio.blip(110, 0.18, 'triangle', 0.025); }
+      if (t > 2.3 && !this.dark) { this.dark = true; G.fade(true, 1.8); if (L.lampIn) this.lamp = L.lampIn.intensity; }
+      if (this.dark && L.lampIn) L.lampIn.intensity = Math.max(0, L.lampIn.intensity - dt * 1.5);
+      if (t > 4.6) { G.cine = null; then(); }
+    },
+  };
+}
+// The next night opens on the ceiling over the bunk, then you sit up and stand.
+function wakeUp() {
+  const p = G.body;
+  p.x = -2.6; p.z = 1.0; p.y = 0;
+  G.yaw = yawFor(90); G.pitch = -0.05;
+  G.scene = 'cine';
+  const lie = { x: -3.3, y: 0.82, z: 0.45, yaw: yawFor(180), pitch: 1.25, roll: 0.12 };
+  const stand = { x: p.x, y: 1.55, z: p.z, yaw: G.yaw, pitch: G.pitch, roll: 0 };
+  G.cine = {
+    t: 0,
+    update(dt) {
+      const t = (this.t += dt), k = ease((t - 1.2) / 1.8);
+      camera.position.set(lie.x + (stand.x - lie.x) * k, lie.y + (stand.y - lie.y) * k, lie.z + (stand.z - lie.z) * k);
+      camera.rotation.set(lie.pitch + (stand.pitch - lie.pitch) * k, lerpA(lie.yaw, stand.yaw, k), lie.roll * (1 - k));
+      if (t > 3.0) { G.cine = null; G.scene = 'play'; G.input.takeMouse(); }
+    },
+  };
+  G.cine.update(0);
+}
 
 G.footprint = (x, z) => { if (G.save.settings.memory) G.footprintsTonight.add(`${Math.round(x / 3)},${Math.round(z / 3)}`); };
 
@@ -300,15 +348,14 @@ const normCoords = (v) => String(v).toUpperCase().replace(/[^0-9NSEW]+/g, ' ')
   .replace(/(\d{2})(\d{2})([NSEW])/g, '$1 $2 $3').replace(/([NSEW])(\d)/g, '$1 $2').replace(/(\d)([NSEW])/g, '$1 $2')
   .trim().split(/\s+/).map((t) => (/^\d+$/.test(t) ? String(+t) : t)).join(' ');
 G.useBoat = async () => {
-  if (!G.save.flags.quiet) { G.msg('The boat has no oars.'); return; }
+  if (!G.save.flags.quiet) return;
   const v = await G.ui.prompt({ title: 'The boat', text: 'There are oars now. Where are you rowing to?', placeholder: 'coordinates' });
   if (v === null) return;
   if (normCoords(v) === normCoords(MORSE_COORDS)) startSail();
-  else G.msg('You row into the fog and straight back out of it. You need somewhere to row to.');
 };
 
 G.startTidewater = () => { G.unlock(); startTidewater(G); };
-G.endTidewater = () => { G.scene = 'play'; G.tw = null; G.msg('The terminal goes back to sleep.'); };
+G.endTidewater = () => { G.scene = 'play'; G.tw = null; };
 
 G.cutOptionsFound = async (fromLoading) => {
   G.save.flags.cutOptions = true; G.persist();
@@ -326,7 +373,7 @@ try { G.relay = JSON.parse(localStorage.getItem('kelda.relay')); } catch { G.rel
 G.relayFinale = () => {
   G.relayMode = true; G.relayLightsOff = false;
   G.save.weather = 'Calm';
-  G.go('island', { x: 0, y: 0, z: 17.5, yaw: 0, msg: 'Midnight. The island is full of people.' });
+  G.go('island', { x: 0, y: 0, z: 17.5, yaw: 0 });
   G.ui.subQueue.length = 0;
   G.clock = 240; G.broadcastSent = true; // midnight
   const words = String(G.relay.sentence || '').trim().split(/\s+/);
@@ -382,7 +429,7 @@ function inBox(p, b, pad = 0) {
 
 // On a mirrored visit the picture is flipped, so left and right are flipped with it: the
 // controls feel normal and the world is the other way round. The compass isn't fooled.
-G.mirrored = () => !!(G.visit && G.visit.phase === 'mirror' && !G.rebuild && ['play', 'title'].includes(G.scene) && G.level && G.level.id !== 'mirror' && !G.level.external);
+G.mirrored = () => !!(G.visit && G.visit.phase === 'mirror' && !G.rebuild && ['play', 'title', 'cine'].includes(G.scene) && G.level && G.level.id !== 'mirror' && !G.level.external);
 function look(dt) {
   const L = G.level, inp = G.input;
   const inv = (L && L.gdir < 0 ? -1 : 1) * (L && L.reverse ? -1 : 1) * (G.mirrored() ? -1 : 1);
@@ -417,7 +464,7 @@ function movePlayer(dt) {
   const len = Math.hypot(tx, tz); if (len > 1) { tx /= len; tz /= len; }
   const speed = inp.is('sprint') ? SPRINT : WALK;
   tx *= speed; tz *= speed;
-  const k = Math.min(1, dt * (p.onGround ? 12 : 2.5));
+  const k = Math.min(1, dt * (p.onGround ? 10 : 1.6));
   p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
   if (L.wind && !p.onGround) { p.vx += L.wind[0] * dt; p.vz += L.wind[1] * dt; }
   if (p.ground) { if (p.ground.dy) p.y += p.ground.dy; if (p.ground.dz) p.z += p.ground.dz; if (p.ground.dx) p.x += p.ground.dx; }
@@ -425,17 +472,19 @@ function movePlayer(dt) {
   p.coyote = p.onGround ? 0.1 : p.coyote - dt;
   p.buffer = inp.pressed('jump') ? 0.14 : p.buffer - dt;
   if (p.buffer > 0 && p.coyote > 0) { p.vy = JUMP_V * gd; p.buffer = 0; p.coyote = 0; G.audio.blip(200, 0.05, 'triangle', 0.02); }
-  if (!inp.is('jump') && p.vy * gd > 2.6) p.vy = 2.6 * gd;
+  if (!inp.is('jump') && p.vy * gd > 3.2) p.vy = 3.2 * gd;
   moveBody3(p, L, dt);
-  const moving = p.onGround && Math.hypot(p.vx, p.vz) > 0.5;
-  p.bob = moving ? p.bob + dt * Math.hypot(p.vx, p.vz) * 2.2 : p.bob * 0.9;
+  // the bob's phase keeps running; only its size eases off, so stopping doesn't shake the camera
+  const sp = p.onGround ? Math.hypot(p.vx, p.vz) : 0;
+  p.bob += dt * sp * 2.2;
+  p.bobAmp = (p.bobAmp || 0) + (clamp(sp / 3.2, 0, 1.2) - (p.bobAmp || 0)) * Math.min(1, dt * 6);
 }
 
 function placeCamera() {
   const p = G.body, L = G.level;
   if (!p || !L) return;
   const gd = L.gdir || 1;
-  const bob = G.steady() ? 0 : Math.sin(p.bob) * 0.035;
+  const bob = G.steady() ? 0 : Math.sin(p.bob) * 0.03 * (p.bobAmp || 0);
   camera.position.set(p.x, p.y + (gd > 0 ? 1.55 + bob : 0.15 - bob), p.z);
   camera.rotation.set(G.pitch, G.yaw, gd < 0 ? Math.PI : 0);
 }
@@ -462,7 +511,7 @@ function startSail() {
   G.body = makeBody(-37.6, -1.0, L.boat.position.z);
   G.yaw = yawFor(270); G.pitch = 0;
   L.boat.position.x = -37.6;
-  G.say('Hold W to row into the fog. Watch the position counter.', 5);
+  G.say('W to row.', 3);
   G.lock();
 }
 function updateSail(dt) {
@@ -474,8 +523,7 @@ function updateSail(dt) {
     camera.updateProjectionMatrix();
     if (s.jitter <= 0) {
       camera.fov = 72; camera.updateProjectionMatrix();
-      G.go('mirror', { msg: 'The world stretched and came back the wrong way round. Your footprints from every night hang in the air.' });
-      G.say('Retrace the nights, from the fifth back to the first. Left is right here.', 6);
+      G.go('mirror', {});
     }
     return;
   }
@@ -488,7 +536,7 @@ function updateSail(dt) {
   if (s.pos > 32767) { s.pos = -32768; s.jitter = 2.4; G.audio.blip(80, 1.5, 'sawtooth', 0.05); }
   const pos = Math.floor(s.pos);
   G.hudNote = `POS X: ${pos.toLocaleString('en-GB')}  (int16)`;
-  if (inp.pressed('back') && s.speed < 0.5) G.go('island', { x: -35, y: 0, z: 0, yaw: yawFor(90), msg: 'You turn the boat round. The island is still there.' });
+  if (inp.pressed('back') && s.speed < 0.5) G.go('island', { x: -35, y: 0, z: 0, yaw: yawFor(90) });
 }
 
 // ------------------------------------------------------------------ the loading screen (2D, on the overlay)
@@ -577,13 +625,13 @@ function updatePlay(dt) {
     const rc = stage.getBoundingClientRect();
     if (rc.bottom < innerHeight * 0.3 && rc.bottom > -innerHeight) {
       G.belowFrom = { x: p.x, y: p.y, z: p.z, yaw: G.yaw };
-      G.go('below', { msg: 'The operator slips out of the bottom of the window.' });
+      G.go('below', {});
       belowCanvas.scrollIntoView({ block: 'center', behavior: G.steady() ? 'auto' : 'smooth' });
       return;
     }
   }
   // The Dream: leave it alone for ten minutes
-  if (island && inp.idle > IDLE_DREAM && !G.ui.open) { inp.idle = 0; G.save.flags.dreamSeen = true; G.go('dream', { msg: 'Nobody has touched the controls for ten minutes. The operator falls asleep.' }); return; }
+  if (island && inp.idle > IDLE_DREAM && !G.ui.open) { inp.idle = 0; G.save.flags.dreamSeen = true; G.go('dream', {}); return; }
 
   // glitches, from night 3 (never in steady mode)
   if (!G.steady() && island) {
@@ -600,7 +648,7 @@ function updateBelow(dt) {
   const r = stage.getBoundingClientRect();
   if (r.top > -20 && r.bottom > innerHeight * 0.6) {
     const b = G.belowFrom || {};
-    G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, msg: 'You climb back up into the window.' });
+    G.go('island', { x: b.x, y: b.y, z: b.z, yaw: b.yaw });
   }
 }
 
@@ -685,11 +733,13 @@ function frame(now) {
       if (G.scene === 'play') updatePlay(dt);
       else if (G.scene === 'loading') updateLoading(dt);
       else if (G.scene === 'sail') { updateSail(dt); placeCamera(); }
+      else if (G.scene === 'cine' && G.cine) { if (inp.pressed('esc')) { G.ui.menu(); } else G.cine.update(dt); G.input.takeMouse(); if (G.level && G.level.update && G.scene === 'cine') G.level.update(G, dt); }
       else if (G.scene === 'tidewater') updateTidewater(G, dt);
     } else inp.takeMouse();
     if (DEV) devKeys();
   }
   tickRelayMessages(G);
+  G.music.update(G);
   G.ui.tick(dt);
   G.ui.hud(G);
   tickBrowser(G);

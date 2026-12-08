@@ -26,6 +26,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px; }
 .compass b { position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%); font-size: .7em; color: #ffe9b0; font-weight: normal; }
 .lookhint { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); background: #000a; padding: 4px 12px; border: 1px solid #fff3; }
 
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .8s ease; }
 #hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--mono); font-size: clamp(10px, 1.4vw, 14px); color: #fff; text-shadow: 1px 1px 0 #000; }
 .hud-l { position: absolute; left: 10px; top: 8px; }
 .hud-r { position: absolute; right: 10px; top: 8px; display: flex; gap: 6px; }

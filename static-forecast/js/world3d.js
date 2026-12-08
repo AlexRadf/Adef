@@ -10,6 +10,7 @@ import { slot, instancedSlot } from './assets.js';
 import { NIGHTS, NOTES, CREDIT_LINES } from './data.js';
 import { sawOdd, bookLines, lanternLine, RADIO_ODD, visitNo, NOTE_3401, revealed, chapterFor, MARTIN_LETTER, CANDLE_LINES } from './visits.js';
 import { tapeSamples, wavBlob, playSamples, pigpenCanvas } from './puzzle.js';
+import { act as stAct, tickStation, hasPower } from './station.js';
 
 const PI = Math.PI, D2R = PI / 180;
 export const yawFor = (bearing) => -bearing * D2R;
@@ -79,6 +80,19 @@ function figure(color = '#7a8aa0', opacity = 1) {
   const sl = slot(g, 'operator', { tint: color, opacity });
   for (const c of [body, head, legs]) sl.add(c);
   return g;
+}
+// A figure that is only a shape: unlit black, no face. Seen, never met.
+function shadowFigure() {
+  const black = new THREE.MeshBasicMaterial({ color: '#000000' });
+  const f = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.26, 1.25, 8), black); body.position.y = 0.95;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), black); head.position.y = 1.72; head.scale.y = 1.2;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.14, 6), black); neck.position.y = 1.58;
+  for (const sd of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.85, 6), black); arm.position.set(0, 1.05, sd * 0.24); arm.rotation.x = sd * 0.06; f.add(arm); }
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.4, 8), black); legs.position.y = 0.2;
+  f.add(body, head, neck, legs);
+  f.traverse((o) => { o.userData.noShadow = true; });
+  return f;
 }
 function screenTex(lines, w = 256, h = 192) {
   const c = textCanvas(lines, { w, h, fg: '#7fff9f', bg: '#031008', border: null, font: 'bold 22px "Courier New", monospace', align: 'left', pad: 14 });
@@ -185,7 +199,7 @@ export function island(G) {
   // grass and heather
   {
     const r = rng(31), pts = [];
-    const clear = (x, z) => (Math.abs(x) < 4.4 && Math.abs(z) < 3.4) || (x < -15 && Math.abs(z) < 2.2) || Math.hypot(x + 7, z - 5) < 0.7 || Math.hypot(x + 4.5, z - 7) < 0.5 || Math.hypot(x - 5.5, z + 1.1) < 1.1 || (Math.abs(x) < 0.8 && z > 2.8 && z < 5.5) || onTrail(x, z);
+    const clear = (x, z) => (Math.abs(x) < 4.4 && Math.abs(z) < 3.4) || (Math.abs(x + 6.5) < 1.5 && Math.abs(z + 6.5) < 1.5) || (x < -15 && Math.abs(z) < 2.2) || Math.hypot(x + 7, z - 5) < 0.7 || Math.hypot(x + 4.5, z - 7) < 0.5 || Math.hypot(x - 5.5, z + 1.1) < 1.1 || (Math.abs(x) < 0.8 && z > 2.8 && z < 5.5) || onTrail(x, z);
     const gc = snow ? '#c8d0c8' : rebuild ? '#b080c0' : mix(C.grass, '#c8c080', 0.25);
     const hc = snow ? '#d0d0d8' : '#8a5a7a';
     for (let i = 0; i < 9000; i++) {
@@ -203,7 +217,7 @@ export function island(G) {
     const tryAt = (cx, cz, rad, n) => {
       for (let i = 0; i < n * 4 && n > 0; i++) {
         const a = r() * PI * 2, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
-        if (Math.hypot(x, z) > 16.5 || spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.8)) continue;
+        if (Math.hypot(x, z) > 16.5 || Math.hypot(x + 6.5, z + 6.5) < 3 || spots.some((p) => Math.hypot(p[0] - x, p[2] - z) < 1.8)) continue;
         spots.push([x, L.heightAt(x, z) - 0.05, z, 0.8 + r() * 0.7, mix('#ffffff', snow ? '#e0e8f0' : '#c8d8b8', r() * 0.6)]); n--;
       }
     };
@@ -240,19 +254,24 @@ export function island(G) {
   mk = mark(L);
   wall(L, 0, 0, -2.9, 8, 2.6, 0.2, C.wall);
   wall(L, -2.3, 0, 2.9, 3.4, 2.6, 0.2, C.wall); wall(L, 2.3, 0, 2.9, 3.4, 2.6, 0.2, C.wall); wall(L, 0, 2.0, 2.9, 1.2, 0.6, 0.2, C.wall);
-  wall(L, -3.9, 0, 0, 0.2, 2.6, 5.6, C.wall); wall(L, 3.9, 0, 0, 0.2, 2.6, 5.6, C.wall);
+  wall(L, -3.9, 0, 0, 0.2, 2.6, 5.6, C.wall);
+  // the east wall has a real window in it (z -1.1..0.1, y 1.05..1.95): you can see into the room
+  L.solids.push(solidAt(3.9, 0, 0, 0.2, 2.6, 5.6));
+  for (const [y, h, z, d] of [[0, 1.05, 0, 5.6], [1.95, 0.65, 0, 5.6], [1.05, 0.9, -1.95, 1.7], [1.05, 0.9, 1.45, 2.7]]) add(L, block(3.9, y, z, 0.2, h, d, C.wall));
+  for (const [y, h, z, d] of [[1.0, 0.06, -0.5, 1.32], [1.94, 0.06, -0.5, 1.32], [1.05, 0.9, -1.13, 0.06], [1.05, 0.9, 0.13, 0.06], [1.05, 0.9, -0.5, 0.04], [1.48, 0.04, -0.5, 1.2]]) add(L, block(3.99, y, z, 0.08, h, d, '#4a3424'));
   wall(L, 0, 2.6, 0, 8.4, 0.15, 6.4, '#6a4c36');
   for (let x = -3.5; x <= 3.5; x += 1.75) add(L, block(x, 2.45, 0, 0.14, 0.15, 5.6, '#4a3424'));
   add(L, block(0, 0.001, 0, 7.6, 0.04, 5.6, '#7a5a40'));
   for (const sd of [-1, 1]) { const r = box(8.8, 0.15, 3.6, C.roof); r.position.set(0, 3.15, sd * 1.6); r.rotation.x = sd * 0.32; add(L, r); }
   const doorStrip = add(L, block(0, 2.1, -0.02, 1.3, 0.02, 0.1, '#ffdd99', { emissive: '#ffaa55' })); doorStrip.position.z = 3.02;
-  const win = add(L, box(0.05, 0.8, 1.2, '#ffc070', { emissive: '#ff9a40', ei: 0.8 })); win.position.set(4.01, 1.5, -0.5);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), new THREE.MeshLambertMaterial({ color: '#ffd8a0', emissive: '#ff9a40', emissiveIntensity: 0.3, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
+  win.rotation.y = PI / 2; win.position.set(3.97, 1.5, -0.5); win.userData.noShadow = true; add(L, win);
   // chimney over the stove
   add(L, block(-3.3, 2.7, -2.3, 0.45, 1.3, 0.45, '#7a6a5a')); add(L, block(-3.3, 4.0, -2.3, 0.55, 0.1, 0.55, '#5a4a3a'));
   toSlot(L, mk, 'hut');
   L.smoke = add(L, smoke(mix(hor, '#d0c8c0', 0.6))); L.smoke.position.set(-3.3, 4.1, -2.3);
   const doorHalo = add(L, halo('#ffb060', 1.6, 0.55)); doorHalo.position.set(0, 2.18, 3.15);
-  const winHalo = add(L, halo('#ff9a40', 2.2, 0.35)); winHalo.position.set(4.15, 1.5, -0.5);
+  const winHalo = add(L, halo('#ff9a40', 2.2, 0.16)); winHalo.position.set(4.15, 1.5, -0.5);
   L.lampIn = light(L, '#ffa050', 2.2, 7, 1.4, 1.6, -2.0);
   const doorLight = light(L, '#ffb070', 1.2, 6, 0, 2.3, 3.7);
   L.hutLights = { doorHalo, winHalo, doorLight, win, doorStrip };
@@ -272,7 +291,7 @@ export function island(G) {
   wall(L, -3.3, 0, 1.1, 1.0, 0.45, 2.2, C.wood);
   add(L, block(-3.3, 0.45, 1.1, 0.95, 0.12, 2.1, '#8a8aa0')); add(L, block(-3.3, 0.57, 0.25, 0.6, 0.1, 0.35, '#ddd'));
   toSlot(L, mk, 'bunk', [-3.3, 0, 1.1]);
-  thing(L, [-3.9, 0, 0], [-2.7, 1.0, 2.3], 'Sleep', (g) => g.sleep());
+  thing(L, [-3.9, 0, 0], [-2.7, 1.0, 2.3], 'Sleep', (g) => g.sleep(), () => G.broadcastSent && !G.rebuild);
   mk = mark(L);
   wall(L, -3.3, 0, -2.3, 0.8, 0.8, 0.8, '#3a3a3a');
   add(L, block(-3.3, 0.8, -2.3, 0.25, 0.22, 0.25, '#a0a8b0'));
@@ -285,11 +304,11 @@ export function island(G) {
   L.screenCanvas = screenTex(['KELDA ROCK AWS', '', 'READY_']);
   L.screen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), new THREE.MeshBasicMaterial({ map: canvasTex(L.screenCanvas) }));
   L.screen.position.set(1.0, 1.0, -2.355); add(L, L.screen); L.screen.userData.keep = true;
-  add(L, halo('#7fff9f', 0.9, 0.18)).position.set(1.0, 1.0, -2.3);
+  L.screenHalo = add(L, halo('#7fff9f', 0.9, 0.18)); L.screenHalo.position.set(1.0, 1.0, -2.3);
   add(L, block(1.0, 0.75, -2.2, 0.5, 0.03, 0.18, '#d8d0b8'));
   add(L, block(1.2, 0, -1.6, 0.45, 0.45, 0.45, '#5a4030'));
   toSlot(L, mk, 'desk', [1.2, 0, -2.45]);
-  thing(L, [0.5, 0.7, -2.9], [1.5, 1.35, -2.1], 'Use the terminal', (g) => g.openTerminal());
+  thing(L, [0.5, 0.7, -2.9], [1.5, 1.35, -2.1], 'Use the terminal', (g) => (hasPower(g) ? g.openTerminal() : g.audio.blip(60, 0.1, 'square', 0.02)));
   // the radio
   mk = mark(L);
   wall(L, 3.1, 0, -2.4, 0.9, 0.8, 0.8, C.wood);
@@ -298,7 +317,69 @@ export function island(G) {
   add(L, block(3.3, 0.95, -2.31, 0.05, 0.05, 0.02, '#ff3030', { emissive: '#ff2020' }));
   add(L, block(3.3, 1.12, -2.55, 0.02, 0.6, 0.02, '#aaa'));
   toSlot(L, mk, 'radio', [3.1, 0, -2.4]);
-  thing(L, [2.6, 0.75, -2.9], [3.6, 1.3, -2.0], 'Listen to the radio', (g) => g.useRadio());
+  thing(L, [2.6, 0.75, -2.9], [3.6, 1.3, -2.0], 'Listen to the radio', (g) => (hasPower(g) ? g.useRadio() : g.audio.blip(60, 0.1, 'square', 0.02)));
+
+  // ---- the station's own troubles (station.js): the handset, the lantern, the generator shed
+  {
+    const st = L.st = { x: -6.5, z: -6.5 };
+    // the handset on the back wall, with a call lamp
+    add(L, block(2.45, 1.25, -2.76, 0.2, 0.34, 0.08, '#cfc6a8'));
+    add(L, block(2.45, 1.3, -2.7, 0.07, 0.26, 0.06, '#2a2a2a'));
+    st.callLamp = add(L, block(2.45, 1.62, -2.73, 0.05, 0.05, 0.03, '#ff4030', { emissive: '#ff2010', ei: 0.05, unique: true }));
+    thing(L, [2.2, 1.1, -2.9], [2.7, 1.75, -2.5], 'Handset', (g) => stAct.handset(g));
+    // the lantern on its hook inside the door
+    st.hung = new THREE.Group();
+    st.hung.add(block(0, 0, 0, 0.18, 0.04, 0.18, '#2a2a2a'), block(0, 0.04, 0, 0.13, 0.2, 0.13, '#ffd890', { emissive: '#ffa040', ei: 0.6 }), block(0, 0.24, 0, 0.18, 0.04, 0.18, '#2a2a2a'));
+    st.hung.position.set(-1.1, 1.35, 2.68); add(L, st.hung);
+    { const gl = light(L, '#ffb060', 0.5, 2.5, -1.1, 1.5, 2.5); st.hungLight = gl; }
+    thing(L, [-1.4, 1.2, 2.4], [-0.8, 1.75, 2.85], 'Lantern', (g) => stAct.lantern(g), () => !G.station || !G.station.lantern);
+    st.carried = light(L, '#ffc070', 0, 9, 0, 0, 0);
+    // the generator shed, north-west of the hut, door to the south
+    const { x: sx, z: sz } = st, sw = '#8a8070';
+    add(L, block(sx, 0, sz, 2.5, 0.05, 2.5, '#4a4038'));
+    wall(L, sx - 1.3, 0, sz, 0.12, 2.3, 2.6, sw); wall(L, sx + 1.3, 0, sz, 0.12, 2.3, 2.6, sw); wall(L, sx, 0, sz - 1.3, 2.6, 2.3, 0.12, sw);
+    wall(L, sx - 0.85, 0, sz + 1.3, 0.9, 2.3, 0.12, sw); wall(L, sx + 0.85, 0, sz + 1.3, 0.9, 2.3, 0.12, sw); wall(L, sx, 1.9, sz + 1.3, 0.8, 0.4, 0.12, sw);
+    { const r = add(L, block(sx, 2.3, sz, 2.9, 0.08, 2.9, '#4a4440')); r.rotation.x = 0.08; }
+    // the generator against the back wall
+    st.gen = new THREE.Group(); st.gen.position.set(0, 0, 0); add(L, st.gen);
+    const gx = sx, gz = sz - 0.8;
+    st.gen.add(block(gx, 0, gz, 1.1, 0.6, 0.55, '#4a5a34'), block(gx - 0.2, 0.6, gz, 0.6, 0.25, 0.4, '#7a2a20'), block(gx + 0.38, 0.6, gz, 0.12, 0.3, 0.12, '#333'));
+    L.solids.push(solidAt(gx, 0, gz, 1.1, 0.85, 0.55));
+    st.valve = new THREE.Group(); st.valve.position.set(gx + 0.42, 0.66, gz + 0.3); st.valve.add(block(0, -0.02, 0, 0.16, 0.04, 0.04, '#d0a020')); add(L, st.valve);
+    st.chokeZ = gz + 0.29; st.choke = add(L, block(gx + 0.15, 0.36, st.chokeZ, 0.07, 0.07, 0.06, '#c8c8c8'));
+    st.bulb = add(L, new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat('#111'))); st.bulb.position.set(gx - 0.08, 0.4, gz + 0.3);
+    add(L, block(gx - 0.38, 0.4, gz + 0.3, 0.16, 0.04, 0.04, '#222')); add(L, block(gx - 0.38, 0.3, gz + 0.29, 0.02, 0.12, 0.02, '#888'));
+    thing(L, [gx + 0.3, 0.55, gz + 0.15], [gx + 0.55, 0.8, gz + 0.45], 'Fuel valve', (g) => stAct.valve(g));
+    thing(L, [gx + 0.05, 0.28, gz + 0.2], [gx + 0.25, 0.46, gz + 0.45], 'Choke', (g) => stAct.choke(g));
+    thing(L, [gx - 0.18, 0.3, gz + 0.2], [gx + 0.02, 0.5, gz + 0.45], 'Primer', (g) => stAct.bulb(g));
+    thing(L, [gx - 0.52, 0.3, gz + 0.2], [gx - 0.24, 0.5, gz + 0.45], 'Pull cord', (g) => stAct.cord(g));
+    // the plate above it: what to do, in pictures
+    {
+      const c = document.createElement('canvas'); c.width = 320; c.height = 72;
+      const q = c.getContext('2d'); q.fillStyle = '#c8c0a0'; q.fillRect(0, 0, 320, 72); q.strokeStyle = q.fillStyle = '#2a2420'; q.lineWidth = 3;
+      const arrow = (x) => { q.beginPath(); q.moveTo(x, 36); q.lineTo(x + 12, 36); q.moveTo(x + 7, 31); q.lineTo(x + 12, 36); q.lineTo(x + 7, 41); q.stroke(); };
+      q.beginPath(); q.arc(26, 36, 14, 0, 7); q.stroke(); q.beginPath(); q.moveTo(26, 36); q.lineTo(36, 26); q.stroke(); arrow(46);              // valve, turned
+      q.fillRect(70, 30, 16, 12); q.beginPath(); q.moveTo(90, 36); q.lineTo(104, 36); q.moveTo(99, 31); q.lineTo(104, 36); q.lineTo(99, 41); q.stroke(); arrow(110); // choke, out
+      for (let i = 0; i < 3; i++) { q.beginPath(); q.arc(138 + i * 16, 36, 6, 0, 7); q.fill(); } arrow(176);                                   // bulb, three times
+      q.beginPath(); q.moveTo(200, 50); q.lineTo(230, 22); q.stroke(); q.fillRect(226, 16, 14, 6); arrow(246);                                  // the cord
+      q.fillRect(282, 30, 16, 12); q.beginPath(); q.moveTo(306, 36); q.lineTo(296, 36); q.moveTo(301, 31); q.lineTo(296, 36); q.lineTo(301, 41); q.stroke(); // choke, in
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.2), new THREE.MeshLambertMaterial({ map: canvasTex(c) })); m.position.set(gx, 1.25, sz - 1.23); add(L, m);
+    }
+    // the fuse box on the east wall
+    add(L, block(sx + 1.2, 1.05, sz, 0.08, 0.55, 0.42, '#6a6e72'));
+    st.fuse = add(L, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.12, 8), mat('#151515', { unique: true }))); st.fuse.position.set(sx + 1.15, 1.42 - 0.12, sz - 0.1);
+    st.breaker = new THREE.Group(); st.breaker.position.set(sx + 1.15, 1.25, sz + 0.1); st.breaker.add(block(0, 0, 0, 0.04, 0.14, 0.05, '#111')); add(L, st.breaker);
+    thing(L, [sx + 0.95, 1.15, sz - 0.2], [sx + 1.25, 1.45, sz]  , 'Fuse', (g) => stAct.fuse(g));
+    thing(L, [sx + 0.95, 1.1, sz], [sx + 1.25, 1.45, sz + 0.25], 'Breaker', (g) => stAct.breaker(g, g.level));
+    st.sparkLight = light(L, '#a0c8ff', 0, 4, sx + 1.0, 1.3, sz);
+    // a shelf with a tin of spare fuses
+    add(L, block(sx - 1.1, 1.1, sz + 0.3, 0.3, 0.04, 0.8, '#5a4030'));
+    add(L, new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 10), mat('#7a8a90'))).position.set(sx - 1.1, 1.19, sz + 0.4);
+    st.tinLid = add(L, new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.015, 10), mat('#8a9aa0'))); st.tinLid.position.set(sx - 1.1, 1.25, sz + 0.4);
+    thing(L, [sx - 1.3, 1.1, sz + 0.2], [sx - 0.9, 1.35, sz + 0.6], 'Tin', (g) => stAct.tin(g));
+    // a bulb that comes on once the power's back
+    st.shedBulb = light(L, '#ffd8a0', 0, 5, sx, 2.0, sz); st.shedBulbMesh = add(L, new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: '#ffe8c0' }))); st.shedBulbMesh.position.set(sx, 2.05, sz); st.shedBulbMesh.visible = false;
+  }
   // the second operator, when there are two
   L.ghost = figure('#8a9ab8', 0.38); L.ghost.position.set(1.2, -0.3, -1.65); L.ghost.rotation.y = PI; add(L, L.ghost);
 
@@ -330,9 +411,7 @@ export function island(G) {
     add(L, halo('#ffffff', 0.25, 0.12)).position.set(0.35, 0.95, -2.22);
     thing(L, [0.15, 0.7, -2.45], [0.5, 1.0, -2.0], 'A mug', (g) => {
       sawOdd(g, 'mug');
-      const lines = ['Tea. Still warm. There\'s nobody else on the island.'];
-      if ((g.mem.seen.mug || 0) > 2) lines.push('Milk, no sugar. Somebody has learned how you take it.');
-      g.ui.card({ title: 'A second mug', lines });
+      g.audio.blip(520, 0.05, 'sine', 0.02);
     });
   }
   // somebody standing at the end of the dock, looking out. Gone when you get close.
@@ -377,7 +456,7 @@ export function island(G) {
         const v = await g.ui.card({ title: 'TAPE 03', lines: ['A cassette where the book should be. On the label, in her handwriting: "don\'t listen. look."'], buttons: [{ label: 'Play it', value: 'play' }, { label: 'Keep a copy (kelda_tape_03.wav)', value: 'keep' }, { label: 'Leave it', value: null }] });
         if (!v) return;
         samples = samples || tapeSamples();
-        if (v === 'play') { g.audio.start(); playSamples(g.audio, samples); g.say('[the tape] A voice, too quiet to make out. Then a thin, high chirping, like birds made of glass. Then hiss.', 7); return; }
+        if (v === 'play') { g.audio.start(); playSamples(g.audio, samples); return; }
         const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(wavBlob(samples)), download: 'kelda_tape_03.wav' });
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
       }
@@ -409,9 +488,9 @@ export function island(G) {
     if (G.mem.pages.includes('clipping') || (ch && ch.id === 'clipping')) {
       const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.11), new THREE.MeshBasicMaterial({ map: canvasTex(pigpenCanvas()), transparent: true, depthWrite: false }));
       pm.position.set(1.02, 0.82, 3.012); add(L, pm);
-      thing(L, [0.65, 0.65, 2.8], [1.4, 0.95, 3.4], 'Shapes cut under the scratches', (g) => { sawOdd(g, 'pigpen'); g.ui.card({ title: 'The doorframe', lines: ['Six shapes cut into the wood, like pieces of a noughts-and-crosses grid. Some have a dot inside.', 'Somebody wanted these to last longer than ink.'] }); });
+      thing(L, [0.65, 0.65, 2.8], [1.4, 0.95, 3.4], 'Shapes cut under the scratches', (g) => { sawOdd(g, 'pigpen'); g.ui.card({ title: 'The doorframe', lines: ['Six shapes, cut deep.'] }); });
     }
-    thing(L, [0.65, 0.98, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n} scratches, cut with something sharp, in groups of five.`, n > 1 ? 'One for every time you\'ve come back. You didn\'t make them.' : 'Just the one. Room for a lot more.'] }));
+    thing(L, [0.65, 0.98, 2.8], [1.1, 1.4, 3.4], 'Scratches in the doorframe', (g) => g.ui.card({ title: 'The doorframe', lines: [`${n}.`] }));
   }
   // a note on the back of the hut in mirror writing, from the second visit on.
   // It only reads properly when the world has turned round.
@@ -424,19 +503,14 @@ export function island(G) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), new THREE.MeshBasicMaterial({ map: canvasTex(c) }));
     m.position.set(1.6, 1.55, -3.03); m.rotation.y = PI; add(L, m);
     thing(L, [1.2, 1.2, -3.5], [2.0, 1.9, -2.95], 'A note on the back wall', (g) => {
-      if (phase === 'mirror') { sawOdd(g, 'backwards'); g.ui.card({ title: 'The note on the back wall', lines: [NOTE_3401] }); }
-      else g.ui.card({ title: 'The note on the back wall', lines: ['The writing is backwards. From this side of things you can\'t quite make it out.'] });
-    });
+      sawOdd(g, 'backwards'); g.ui.card({ title: 'The note on the back wall', lines: [NOTE_3401] });
+    }, () => phase === 'mirror');
   }
-  // someone in the window, seen from outside. Never there when you go in.
+  // someone in the room, seen through the window from outside. Never there when you go in.
   if (odd.has('window')) {
-    // a head and shoulders against the lit glass
-    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-    const g = c.getContext('2d'); g.fillStyle = '#16100c';
-    g.beginPath(); g.ellipse(30, 24, 9, 11, 0, 0, PI * 2); g.fill();
-    g.beginPath(); g.moveTo(8, 64); g.quadraticCurveTo(10, 38, 30, 37); g.quadraticCurveTo(50, 38, 54, 64); g.fill();
-    L.winFigure = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
-    L.winFigure.position.set(4.04, 1.5, -0.45); L.winFigure.rotation.y = PI / 2; L.winFigure.userData.noShadow = true; add(L, L.winFigure);
+    const f = shadowFigure();
+    f.position.set(3.2, 0, -0.45); f.rotation.y = 0.15; // a step back from the glass, facing out
+    L.winFigure = add(L, f);
   }
   // a light out at sea, west-north-west, where the chart shows nothing
   if (odd.has('sealight')) {
@@ -507,6 +581,7 @@ export function island(G) {
 
   L.update = (g, dt) => {
     const p = g.body, t = g.time;
+    tickStation(g, L, dt);
     L.cups.rotation.y += dt * (night === 4 ? -9 : 2 + nd.knots / 8) * (swapped ? -1 : 1);
     const on = g.relayLightsOff ? false : g.relayMode ? true : night === 5 ? morseLampAt(t) : Math.floor(t) % 4 === 0;
     if (g.relayLightsOff && !L.lightsAreOff) {
@@ -534,7 +609,7 @@ export function island(G) {
     if (p.climb) {
       const cap = g.save.weather === 'Clear' && !rebuild ? mb + 17 : mb + 12.6;
       if (p.y > cap) p.y = cap;
-      if (p.y > mb + 16.5) { g.go('sky', { msg: 'Past the top of the mast, the sky is a painted board, and there is a gap in it.' }); return; }
+      if (p.y > mb + 16.5) { g.go('sky'); return; }
     }
     // the fog: walk out on tonight's wind bearing
     const r = Math.hypot(p.x, p.z);
@@ -547,13 +622,11 @@ export function island(G) {
       const a = Math.atan2(p.z, p.x), rr = L.fogR - 14;
       p.x = Math.cos(a) * rr; p.z = Math.sin(a) * rr; p.y = L.heightAt(p.x, p.z) + 0.05; p.vx = p.vz = 0;
       g.yaw = Math.atan2(p.x, p.z); // face the island
-      g.msg('You lose the path. The fog turns you round and walks you back.');
     } else if (r > L.fogR) { p.x *= 0.98; p.z *= 0.98; }
     // the sea, and the plank
     if (p.y < -2.6) {
-      if (plankLoose && p.x > -30.1 && p.x < -26.9) { g.go('under', { msg: 'You fall through the plank. Under the island, the sea is the wrong way up.' }); return; }
+      if (plankLoose && p.x > -30.1 && p.x < -26.9) { g.go('under'); return; }
       p.x = -17; p.y = 0.05; p.z = 0; p.vx = p.vy = p.vz = 0;
-      g.msg('You haul yourself out of the channel, soaked.');
     }
     if (p.onGround) g.footprint(p.x, p.z);
   };
@@ -569,7 +642,7 @@ function tickOdd(g, L, p, dt, night) {
     const d = Math.hypot(p.x, p.z);
     L.winFigure.visible = d > 8;
     if (p.x > 6 && d > 8 && d < 30) L.winLooked = true;
-    if (d < 6.5 && L.winLooked) { L.winGone = true; L.winFigure.visible = false; sawOdd(g, 'window'); g.say('Nobody in the hut. The radio is warm, as if someone just switched it off.', 5); }
+    if (d < 6.5 && L.winLooked) { L.winGone = true; L.winFigure.visible = false; sawOdd(g, 'window'); }
   }
   if (L.seaLight) {
     const lit = Math.sin(L.age * 1.1) > 0.2;
@@ -577,26 +650,24 @@ function tickOdd(g, L, p, dt, night) {
     const diff = Math.abs(((g.bearing() - 290 + 540) % 360) - 180);
     if (!L.seaLightSeen && diff < 14 && Math.hypot(p.x, p.z) > 8) {
       L.seaLightT += dt;
-      if (L.seaLightT > 1.5) { L.seaLightSeen = true; sawOdd(g, 'sealight'); g.say('A light out at sea, west-north-west. The chart shows nothing out there.', 6); }
+      if (L.seaLightT > 1.5) { L.seaLightSeen = true; sawOdd(g, 'sealight'); }
     }
   }
   if (L.oddFigure && L.oddFigure.visible) {
     const d = Math.hypot(p.x - L.oddFigure.position.x, p.z - L.oddFigure.position.z);
     if (d < 17) {
       L.oddFigure.visible = false; sawOdd(g, 'figure');
-      if ((g.mem.seen.figure || 0) === 1) g.say('There was someone at the end of the dock. There isn\'t now.', 5);
     }
   }
   if (L.oddPrints && !L.oddPrints.seen) {
     const along = p.x * L.oddPrints.dx + p.z * L.oddPrints.dz, off = Math.abs(p.x * L.oddPrints.dz - p.z * L.oddPrints.dx);
-    if (along > 6 && off < 1.5) { L.oddPrints.seen = true; sawOdd(g, 'prints'); g.say('Footprints. Smaller than yours. They go straight into the fog and don\'t come back.', 6); }
+    if (along > 6 && off < 1.5) { L.oddPrints.seen = true; sawOdd(g, 'prints'); }
   }
-  if (L.hutDark && !L.stayDark && Math.hypot(p.x, p.z - 3.4) < 4.5) {
+  if (L.hutDark && !L.stayDark && Math.hypot(p.x, p.z - 3.4) < 4.5 && hasPower(g)) {
     L.hutDark = false; sawOdd(g, 'dark');
     const h = L.hutLights;
-    L.lampIn.intensity = h.saved[0]; h.doorLight.intensity = h.saved[1]; h.doorHalo.visible = true; h.winHalo.visible = true; h.win.material.emissiveIntensity = 0.8; h.doorStrip.visible = true;
+    L.lampIn.intensity = h.saved[0]; h.doorLight.intensity = h.saved[1]; h.doorHalo.visible = true; h.winHalo.visible = true; h.win.material.emissiveIntensity = 0.3; h.doorStrip.visible = true;
     g.audio.blip(120, 0.08, 'sine', 0.04);
-    g.say('The lamp comes on before you reach for it.', 4);
   }
   if (g.odd && g.odd.has('radio') && !g.oddRadioDone && !g.broadcastSent && L.age > (g.visit ? g.visit.radioAt : 90)) {
     g.oddRadioDone = true; sawOdd(g, 'radio');
@@ -656,7 +727,7 @@ export function foggap(G) {
     if (push.max[0] >= 15.85) {
       F.wallOff = true; G.persist(); setWall();
       L.group.remove(push.mesh); const m = labelBox('collision: off', 1.6, 0.6, 1.2); m.position.copy(push.mesh.position); push.mesh = m; add(L, m);
-      G.audio.blip(880, 0.25, 'triangle'); G.msg('The label slides into the wall. The wall stops being a wall.');
+      G.audio.blip(880, 0.25, 'triangle');
     }
     return Math.abs(dd) > 1e-6;
   };
@@ -674,7 +745,6 @@ export function foggap(G) {
   thing(L, [21.5, 0.7, -4.8], [22.5, 1.3, -3.9], 'Use the half-built terminal', (g) => {
     if (!F.halfSeenEntry) { F.halfSeenEntry = entry; g.persist(); g.ui.card({ title: 'Station 2', lines: [NOTES.halfStation] }); }
     else if (entry > F.halfSeenEntry) g.startTidewater();
-    else g.msg('The screen is warm, and blank. Come back another time.');
   });
   // the pipe up from under the island
   add(L, new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.4, 12), mat('#5a8a5a'))).position.set(17.2, 0.2, 3.8);
@@ -719,7 +789,7 @@ export function foggap(G) {
   { const sg = sign('REAL FOG ONLY', 1.6, 0.3, { fg: '#ff3fd0', bg: '#111' }); sg.position.set(56, 2.65, -4.45); add(L, sg); }
   thing(L, [55.2, 0, -4.9], [56.8, 2.4, -4.0], 'Door marked REAL FOG ONLY', (g) => {
     if (g.realFog) g.ui.card({ title: 'Real fog', lines: ['The door opens. Outside the game, at 59°15\'N 4°37\'W, it really is foggy tonight.', 'Scratched into the frame: "You were here on a foggy night. So was I."'] });
-    else g.msg('Locked. A plate reads: "Opens only when it is really foggy at Kelda Rock." It isn\'t, right now.');
+    else g.audio.blip(70, 0.15, 'square', 0.03);
   });
 
   // ---- the lifts (Calm holds them still)
@@ -735,7 +805,6 @@ export function foggap(G) {
   L.update = (g, dt) => {
     const p = g.body;
     if (L.snowT > 0) { L.snowT = Math.max(0, L.snowT - dt); ice.mesh.visible = L.snowT > 0; }
-    g.hudNote = L.snowT > 0 ? `FROZEN SEA — THAW IN ${Math.ceil(L.snowT)}s` : '';
     for (const s of L.lifts) {
       const top = wx === 'Calm' ? s.still : 1.65 + Math.sin(g.time * 2.2 + s.phase) * 1.35;
       s.dy = top - s.max[1]; s.min[1] = top - 0.2; s.max[1] = top; s.mesh.position.y = top - 0.1;
@@ -745,9 +814,8 @@ export function foggap(G) {
     if (p.y < -4) {
       const sf = L.safe && (L.safe.x < 38 || L.safe.x > 50 || L.snowT > 0) ? L.safe : { x: 35, y: 0, z: 0 };
       p.x = sf.x; p.y = sf.y + 0.05; p.z = sf.z; p.vx = p.vy = p.vz = 0;
-      g.msg(wx === 'Snow' && L.snowT <= 0 ? 'The sea has thawed. It spits you back out.' : 'The placeholder sea spits you back out.');
     }
-    if (p.x < -5.8) g.go('island', { fromFog: true, msg: 'You step back out of the fog onto the island.' });
+    if (p.x < -5.8) g.go('island', { fromFog: true });
   };
   return L;
 }
@@ -778,56 +846,116 @@ export function under(G) {
   L.update = (g, dt) => {
     for (const f of L.fish) { f.position.x += dt * 0.8; if (f.position.x > 42) f.position.x = -2; }
     const p = g.body; if (!p) return;
-    g.hudNote = rain ? '' : 'the tide is high. it would take rain to lower it.';
-    if (p.y < L.water) { p.x = 1; p.y = 2.3; p.z = 0; p.vx = p.vy = p.vz = 0; g.msg('The tide takes you back. It is going the wrong way.'); }
-    if (p.y > 5.2 && p.x > 35.8 && p.x < 38.2) g.go('foggap', { x: 17.5, y: 0.1, z: 3, yaw: yawFor(90), msg: 'You climb out of a pipe into the Fog Gap, from underneath.' });
+    // the tide washes you back up onto the shore beside the dock: never a loop you can't leave
+    if (p.y < L.water) { g.fadeTo(() => g.go('island', { x: -17.5, y: 0.05, z: 1.2, yaw: yawFor(270) }), 0.6); return; }
+    if (p.y > 5.2 && p.x > 35.8 && p.x < 38.2) g.go('foggap', { x: 17.5, y: 0.1, z: 3, yaw: yawFor(90) });
   };
   return L;
 }
 
-// ================================================================== Inside the Sky (the stutter wall)
+// ================================================================== Inside the Sky (backstage)
+// Past the top of the mast is the back of the painted sky: a maze of canvas flats on timber
+// frames, lit by a few bare bulbs. Her notes are in the dead ends. At the far end a wall stands
+// across the way out, and the game's hitch every ten seconds is the only way through it.
 export function sky() {
   const L = base('sky', {
-    spawn: { x: 0, y: 0, z: 2, yaw: 0 },
-    sky: { top: '#3a3048', horizon: '#6a5a6a', bottom: '#2a2430' },
-    fog: { color: '#4a3e4a', near: 10, far: 60 },
-    hemi: ['#ffe0c0', '#403040', 1.6], moon: ['#ffd8b0', 0.8, [10, 30, 10]],
+    spawn: { x: 0.2, y: 0, z: -0.2, yaw: 0 },
+    sky: { top: '#141218', horizon: '#241e26', bottom: '#0c0a0e' },
+    fog: { color: '#1a161c', near: 3, far: 26 },
+    hemi: ['#b0a090', '#201820', 0.85], moon: ['#ffd8b0', 0, [10, 30, 10]], shadows: false,
+    tension: 0.45,
   });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(18, 24, 12, 0, PI * 2, 0, PI / 2), mat('#cbbd9e', { side: THREE.BackSide }));
-  add(L, dome);
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; const r = new THREE.Mesh(new THREE.TorusGeometry(17.7, 0.08, 4, 24, PI / 2), mat('#6a5a44')); r.rotation.set(0, a, PI / 2); add(L, r); }
-  wall(L, 0, -0.5, 0, 36, 0.5, 36, '#b8aa8a');
-  { const t = sign(['SKY_DOME.BMP', '(reverse side)'], 6, 1.6, { fg: '#7a6a54', bg: null, border: null }); t.position.set(0, 6, -17); add(L, t); }
-  { const t = sign('S H E   S T A Y E D', 10, 1.5, { fg: '#8a7a64', bg: null, border: null }); t.position.set(-12, 9, -9); t.rotation.y = 0.9; add(L, t); }
-  add(L, block(0, 0, 0, 0.25, 1.6, 0.25, '#bbb'));
-  thing(L, [-0.8, 0, -0.8], [0.8, 1.8, 0.8], 'Climb back down the mast', (g) => g.go('island', { x: 11, y: g.level.mastBase || 0, z: -6.5, yaw: 0, climbTop: true }));
-  for (let i = 0; i < 14; i++) {
-    const a = i * 25 * D2R, x = Math.cos(a) * 7, z = Math.sin(a) * 7, top = 0.8 * (i + 1);
-    const m = add(L, block(x, top - 0.15, z, 1.8, 0.15, 1.8, '#9a8a6a'));
-    for (const dx of [-0.8, 0.8]) add(L, block(x + dx, 0, z, 0.08, top - 0.15, 0.08, '#6a5a44'));
-    L.solids.push({ ...solidAt(x, top - 0.15, z, 1.8, 0.15, 1.8), oneWay: true, mesh: m });
-    if (i === 2 || i === 6 || i === 10) note(L, x, top + 0.02, z, 'Painted note', NOTES.sky[(i - 2) / 4], { flat: true });
+  L.look = { fogMax: 1, fogBase: 0, fogFalloff: 0, grade: '#fff2e6', sat: 0.85, contrast: 1.08, vignette: 0.75 };
+  const N = 7, S = 3, H = 3, T = 0.16;
+  const cx = (i) => i * S, cz = (j) => -j * S; // cell centres; j runs north
+  // a perfect maze, the same every time: depth-first from the corner you arrive in
+  const r = rng(1996), seen = new Set(), open = new Set(), order = [];
+  const key = (i, j) => `${i},${j}`;
+  const stack = [[0, 0]]; seen.add(key(0, 0));
+  while (stack.length) {
+    const [i, j] = stack[stack.length - 1];
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [i + a, j + b]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !seen.has(key(a, b)));
+    if (!nb.length) { stack.pop(); continue; }
+    const [a, b] = nb[Math.floor(r() * nb.length)];
+    open.add(`${key(i, j)}|${key(a, b)}`); open.add(`${key(a, b)}|${key(i, j)}`);
+    seen.add(key(a, b)); order.push([a, b]); stack.push([a, b]);
   }
-  const dx = Math.cos(350 * D2R) * 7, dz = Math.sin(350 * D2R) * 7;
-  const deck = add(L, block(dx, 11.85, dz - 1, 3, 0.15, 6, '#9a8a6a'));
-  L.solids.push({ ...solidAt(dx, 11.85, dz - 1, 3, 0.15, 6), oneWay: true, mesh: deck });
-  note(L, dx - 0.9, 12.02, dz - 3, 'Painted note', NOTES.sky[3], { flat: true });
-  L.wall = wall(L, dx, 12, dz - 0.6, 4, 3.2, 0.2, '#e8dcf8');
-  add(L, block(dx, 12, dz + 1.7, 1.2, 2.2, 0.12, '#111'));
-  { const sg = sign('LOAD', 0.8, 0.25, { fg: '#7fd7ff', bg: '#000' }); sg.position.set(dx, 14.4, dz + 1.62); add(L, sg); }
-  thing(L, [dx - 0.7, 12, dz + 1.2], [dx + 0.7, 14.2, dz + 2.1], 'Door', (g) => g.go('loadbar', { msg: 'The door opens onto a loading screen.' }));
-  light(L, '#ffd8a0', 8, 30, 0, 14, 0);
+  const linked = (i, j, a, b) => open.has(`${key(i, j)}|${key(a, b)}`);
+  // floor and the sagging canvas overhead (the back of the sky)
+  const x0 = -S / 2, x1 = (N - 0.5) * S, z0 = S / 2, z1 = -(N - 0.5) * S - S * 2;
+  wall(L, (x0 + x1) / 2, -0.3, (z0 + z1) / 2, x1 - x0 + 2, 0.3, z0 - z1 + 2, '#3a3028');
+  { const c = add(L, new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 2, z0 - z1 + 2, 12, 12), mat('#2a2430', { side: THREE.DoubleSide })));
+    const pos = c.geometry.attributes.position; for (let k = 0; k < pos.count; k++) pos.setZ(k, Math.sin(pos.getX(k) * 0.5) * Math.cos(pos.getY(k) * 0.4) * 0.35);
+    c.geometry.computeVertexNormals(); c.rotation.x = PI / 2; c.position.set((x0 + x1) / 2, H + 0.9, (z0 + z1) / 2); }
+  // the flats: painted sky on one face, raw canvas and battens on the other (two thin boxes)
+  const flat = (x, z, alongX) => {
+    const w = alongX ? S + T : T, d = alongX ? T : S + T;
+    L.solids.push(solidAt(x, 0, z, w, H, d));
+    add(L, block(x + (alongX ? 0 : -T / 4), 0, z + (alongX ? -T / 4 : 0), alongX ? w : T / 2, H, alongX ? T / 2 : d, '#8a8fa0'));
+    add(L, block(x + (alongX ? 0 : T / 4), 0, z + (alongX ? T / 4 : 0), alongX ? w : T / 2, H, alongX ? T / 2 : d, '#b8aa8a'));
+    add(L, block(x, H - 0.08, z, w + 0.02, 0.08, d + 0.02, '#4a3a2a'));
+  };
+  const exitI = N - 1, exitJ = N - 1;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    // east side of each cell, and north side; the outer south and west edges after
+    if (i === N - 1 || !linked(i, j, i + 1, j)) flat(cx(i) + S / 2, cz(j), false);
+    if (!(i === exitI && j === exitJ) && (j === N - 1 || !linked(i, j, i, j + 1))) flat(cx(i), cz(j) - S / 2, true);
+    if (i === 0) flat(cx(0) - S / 2, cz(j), false);
+    if (j === 0) flat(cx(i), cz(0) + S / 2, true);
+  }
+  // past the last cell: a short passage north, the wall across it, and a door beyond
+  const ax = cx(exitI), az = cz(exitJ) - S;
+  flat(ax - S / 2, az, false); flat(ax + S / 2, az, false); flat(ax - S / 2, az - S, false); flat(ax + S / 2, az - S, false); flat(ax, az - S * 1.5, true);
+  L.wall = wall(L, ax, 0, az + S / 2 - 0.4, S - 0.05, H, 0.2, '#e8dcf8');
+  add(L, block(ax, 0, az - S * 1.5 + 0.1, 1.2, 2.2, 0.06, '#050505'));
+  { const sg = sign('LOAD', 0.8, 0.25, { fg: '#7fd7ff', bg: '#000' }); sg.position.set(ax, 2.4, az - S * 1.5 + 0.14); add(L, sg); }
+  light(L, '#7fd7ff', 1.6, 6, ax, 2.2, az - S);
+  thing(L, [ax - 0.7, 0, az - S * 1.5 - 0.1], [ax + 0.7, 2.2, az - S * 1.5 + 0.6], 'Door', (g) => g.go('loadbar'));
+  note(L, ax - S / 2 + 0.1, 1.45, az - S, 'Pinned to the frame', NOTES.sky[3], { rotY: PI / 2 });
+  // bare bulbs: one where you come in, one over each note, and one that won't stay on
+  const bulb = (x, z, i = 1) => { add(L, block(x, H - 0.5, z, 0.02, 0.5, 0.02, '#222')); const b = add(L, new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe0a8' }))); b.position.set(x, H - 0.55, z); return [b, light(L, '#ffcc88', 2.4 * i, 7, x, H - 0.7, z)]; };
+  bulb(0, 0);
+  bulb(cx(exitI), cz(exitJ), 0.7);
+  // dead ends (one opening), in the order the maze reached them; her notes go in the first three
+  const dead = order.filter(([i, j]) => !(i === exitI && j === exitJ) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => linked(i, j, i + a, j + b)).length === 1);
+  const pick = [dead[Math.floor(dead.length * 0.25)], dead[Math.floor(dead.length * 0.55)], dead[dead.length - 1]];
+  pick.forEach(([i, j], n) => {
+    bulb(cx(i), cz(j), 0.8);
+    const sides = [[1, 0, 'x+'], [-1, 0, 'x-'], [0, 1, 'z-'], [0, -1, 'z+']].filter(([a, b]) => !linked(i, j, i + a, j + b));
+    const [a, b] = sides[0];
+    note(L, cx(i) + a * (S / 2 - 0.12), 1.45, cz(j) - b * (S / 2 - 0.12), 'Pinned to the canvas', NOTES.sky[n], { rotY: a ? -a * PI / 2 : b > 0 ? 0 : PI });
+  });
+  const [fb, fl] = bulb(cx(3), cz(3), 0.9);
+  { const t = sign(['SKY_DOME.BMP', '(reverse side)'], 1.5, 0.42, { fg: '#5a4a38', bg: null, border: null }); t.position.set(cx(0) + S / 2 - 0.12, 1.9, cz(0)); t.rotation.y = -PI / 2; add(L, t); }
+  { const t = sign('S H E   S T A Y E D', 2.6, 0.4, { fg: '#6a5a48', bg: null, border: null }); const [i, j] = order[Math.floor(order.length / 2)]; t.position.set(cx(i), 2.2, cz(j) + S / 2 - 0.12); add(L, t); }
+  // somebody at the end of a long corridor; gone when you get near
+  // it stands at the far end of the longest straight corridor, facing back down it
+  let best = { n: 0 };
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let n = 0; while (linked(i + a * n, j + b * n, i + a * (n + 1), j + b * (n + 1))) n++;
+    if (n > best.n && !(i === 0 && j === 0)) best = { n, i, j, a, b };
+  }
+  L.watcher = add(L, shadowFigure());
+  L.watcher.position.set(cx(best.i + best.a * best.n), 0, cz(best.j + best.b * best.n));
+  L.watcher.rotation.y = Math.atan2(-best.a, best.b) + PI / 2;
+  L.watchFrom = [cx(best.i), cz(best.j)];
+  // the mast you came up
+  add(L, block(-1.0, 0, 1.0, 0.25, 1.6, 0.25, '#bbb'));
+  thing(L, [-1.4, 0, 0.6], [-0.6, 1.8, 1.4], 'Climb down', (g) => g.go('island', { x: 11, y: g.level.mastBase || 0, z: -6.5, yaw: 0, climbTop: true }));
   L.stutterT = 0;
   L.update = (g, dt) => {
     L.stutterT += dt;
-    g.hudNote = g.freeze > 0 ? '‖ frame held' : '';
     if (L.stutterT >= 10) { L.stutterT = 0; g.freeze = 0.35; g.freezeKeys = new Set(); }
+    const on = Math.sin(g.time * 23) + Math.sin(g.time * 3.1) > -0.6 || g.steady();
+    fl.intensity = on ? 2.2 : 0.1; fb.visible = on;
+    const p = g.body;
+    if (p && L.watcher.visible && Math.hypot(p.x - L.watcher.position.x, p.z - L.watcher.position.z) < 6.5) L.watcher.visible = false;
   };
   L.afterFreeze = (g, keys) => {
     const p = g.body, w = L.wall;
     if (!p || !keys.has('fwd')) return;
     if (p.y < w.min[1] - 0.2 || p.x < w.min[0] || p.x > w.max[0]) return;
-    if (p.z < w.min[2] && w.min[2] - p.z < 1.0) { p.z = w.max[2] + 0.35; g.msg('You slip through the wall in the gap between frames.'); }
+    if (p.z < w.min[2] && w.min[2] - p.z < 1.0) p.z = w.max[2] + 0.35;
     else if (p.z > w.max[2] && p.z - w.max[2] < 1.0) p.z = w.min[2] - 0.35;
   };
   return L;
@@ -905,7 +1033,7 @@ export function radio(G) {
     g.hudNote = `TUNING ${L.freq} kHz  (Q / R)`;
     g.audio.ambience(0, 0, L.freq === TUNE ? 0.05 : 0.6);
     const p = g.body;
-    if (p && (p.x < -0.6 || p.y < -5)) g.go('island', { x: 3.1, y: 0, z: -1.4, yaw: 0, msg: 'You come out of the radio. The static sounds different now.' });
+    if (p && (p.x < -0.6 || p.y < -5)) g.go('island', { x: 3.1, y: 0, z: -1.4, yaw: 0 });
   };
   return L;
 }
@@ -933,7 +1061,7 @@ export function dream() {
   thing(L, [13.4, 1.1, -5], [14.6, 2.1, -4.6], 'Calendar', (g) => g.ui.card({ title: 'Calendar', lines: [NOTES.dreamCalendar] }));
   thing(L, [15.7, 0.6, -4.2], [17.3, 1.4, -2.8], 'Edda\'s desk', (g) => { g.save.flags.dreamClue = true; g.persist(); g.ui.card({ title: 'A note under the keyboard', lines: [NOTES.dream] }); });
   add(L, block(19.95, 0, 0, 0.1, 2.2, 1.1, '#5a4030'));
-  thing(L, [19.3, 0, -0.7], [20, 2.2, 0.7], 'Wake up', (g) => g.go('island', { x: -3.3, y: 0.6, z: 1.2, yaw: yawFor(90), msg: 'You wake in the bunk. The clock has not moved.' }));
+  thing(L, [19.3, 0, -0.7], [20, 2.2, 0.7], 'Wake up', (g) => g.go('island', { x: -3.3, y: 0.6, z: 1.2, yaw: yawFor(90) }));
   light(L, '#ffd8a0', 6, 14, 6, 2.6, 0); light(L, '#ffd8a0', 6, 14, 15, 2.6, 0);
   return L;
 }

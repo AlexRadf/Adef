@@ -4,6 +4,11 @@ A quiet first-person browser game. You are the new night operator at the Kelda R
 Automated Weather Station, 1994. Five nights. Walk the island, read the instruments, build a
 forecast at the terminal, broadcast it at midnight, and sleep. **Whatever you broadcast
 becomes the next night's weather**, and some weather lets you go where you shouldn't be able to.
+The game never says so: players find it out.
+
+It is meant to feel peaceful with a thin edge of unease. It explains almost nothing on screen:
+there are no labels on things you can use (Settings → *Labels on things you can use* turns them
+on), no narration, and a night ends with a fade to black as you lie down, not a text box.
 
 Plain HTML and ES modules, three.js (from `../vendor/`), no build step. The world is drawn
 in first person, in a Firewatch-like style: low-poly shapes, flat colour, and distance that
@@ -81,6 +86,8 @@ Touch devices get on-screen buttons and drag-to-look.
 | `lost404.js` | The playable 404 page (2D: the words are platforms) |
 | `puzzle.js` | The relay puzzle: the tape (spectrogram), pigpen, the cipher page, SHA-256 checks |
 | `visits.js` | What the station remembers between visits, and which uncertain things are on the island this visit |
+| `station.js` | The handset calls from Kirkwall, the power cut, the lantern and the generator repair |
+| `music.js` | The placeholder score (generated), and real tracks from `assets/music/` when they're listed |
 | `relaymsg.js` | Keeper messages: polling, radio delivery, terminal replies |
 | `browser.js` | Tab title, Morse favicon, console, clipboard, print logbook, page takeover |
 | `data.js`, `save.js`, `audio.js`, `engine.js` | Content, saves, synthesised sound, input and 2D helpers |
@@ -137,6 +144,21 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
 
 **Settings → Graphics: simple** turns off the atmosphere pass and shadows, for slow machines.
 
+### Music
+
+Until there are real tracks, `music.js` generates a quiet placeholder score: slow minor pads, a
+low drone, single plucked notes in a long reverb, and now and then a metallic swell or a knock
+outside (more often on later nights). To use real music, put files in `assets/music/` and list
+them in `assets/music/manifest.json`:
+
+```json
+{ "tracks": { "title": "title.mp3", "island": "night.mp3", "sky": "backstage.mp3", "default": "night.mp3" } }
+```
+
+Keys are `title` or an area id (`island`, `foggap`, `under`, `sky`, `loadbar`, `radio`, `dream`,
+`credits`, `mirror`); `default` covers the rest. A listed track replaces the generated score
+there; tracks loop and cross-fade. Settings → Music turns music off.
+
 ## Story
 
 [STORY.md](STORY.md) is the full story and the rules for writing more of it (all spoilers).
@@ -152,8 +174,22 @@ the game. The glTF loader is vendored in `../vendor/addons/`.
   earlier nights, a second voice tells you to wait. *unfinished* sends you into the Dream.
   The barometer word unlocks the boat's oars. Your operator ID gets a reply.
 - **The Fog Gap:** walk into the fog on the night's wind bearing.
-- **Under the Island:** the two loose dock planks have no collision.
-- **Inside the Sky:** climb the mast on a Clear night. The wall stutters every ten seconds; walk through it then.
+- **Under the Island:** the two loose dock planks have no collision (from night 2). The tide is
+  high unless it's raining; falling in washes you back up beside the dock.
+- **Inside the Sky:** climb the mast on a Clear night (the painted dome's seams are faintly
+  visible overhead then). Behind the sky is a maze of canvas flats with her notes in the dead
+  ends and a figure at the end of the longest corridor. At the far end a wall stands across the
+  way out; the game hitches every ten seconds, and walking into it during the hitch takes you
+  through to the door.
+- **The handset** on the back wall of the hut rings once a night: Kirkwall, the mainland relay.
+  Night 1 is the only instruction the game gives. Night 4's call is night 1's again, word for
+  word. Night 5's is a wrong number. (The lines are placeholders: `COMMS` in `js/data.js`.)
+- **The power cut:** the first night after a Gale, Rain or Snow forecast (or night 3 if there
+  hasn't been one), the power goes at 20:20, and the terminal and radio with it. Take the
+  lantern from beside the hut door to the shed north-west of the hut. Fit the spare fuse from
+  the tin on the shelf, then start the generator in the order on the plate above it: fuel
+  valve, choke out, primer three times, pull the cord, choke back in (or it stalls). Then the
+  breaker. Doing things out of order coughs, sparks or does nothing.
 - **The Loading Bar:** press left or right on the loading screen and a little figure walks the bar; walk it to the end. The cut options are at the bottom of Settings afterwards.
 - **The radio:** tune the radio to 1043 kHz on night 3 or later (after listening once) and walk inside the waveform.
 - **TIDEWATER:** visit the half-built station twice. The pale fish carries your fragment (server only).

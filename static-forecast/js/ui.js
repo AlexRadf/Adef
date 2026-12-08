@@ -127,7 +127,7 @@ export class UI {
       if (G.body && L && ['island', 'foggap', 'mirror'].includes(L.id) || G.scene === 'sail') html += compass(G.bearing());
       if (G.hudNote) html += `<div class="hud-c">${esc(G.hudNote)}</div>`;
       if (G.body && !this.open && G.scene === 'play') html += `<div class="cross${G.near ? ' on' : ''}"></div>`;
-      if (G.near && !this.open) html += `<div class="prompt">[E] ${esc(typeof G.near.prompt === 'function' ? G.near.prompt(G) : G.near.prompt)}</div>`;
+      if (G.near && !this.open && G.save.settings.labels) html += `<div class="prompt">[E] ${esc(typeof G.near.prompt === 'function' ? G.near.prompt(G) : G.near.prompt)}</div>`;
       if (!document.pointerLockElement && !this.open && G.body && !matchMedia('(pointer: coarse)').matches) html += '<div class="lookhint">Click to look around</div>';
       if (this.msgT > 0) html += `<div class="msg">${esc(this.msgText)}</div>`;
     }
@@ -214,6 +214,8 @@ export class UI {
       ['Steady mode', 'steady', [false, true], (v) => (v ? 'on' : 'off')],
       ['Sound', 'muted', [false, true], (v) => (v ? 'off' : 'on')],
       ['Graphics', 'graphics', ['full', 'simple'], (v) => v],
+      ['Music', 'music', [true, false], (v) => (v === false ? 'off' : 'on')],
+      ['Labels on things you can use', 'labels', [false, true], (v) => (v ? 'on' : 'off')],
     ];
     if (night >= 4 || G.save.flags.cutOptions) {
       rows.push(['Fog distance', 'fogDistance', ['normal', 'near'], (v) => v]);
@@ -279,7 +281,7 @@ export class UI {
     const rp = el.querySelector('.reply');
     if (rp) rp.addEventListener('click', async () => {
       const v = await this.prompt({ title: 'Reply to the relay', text: 'Whoever is on the other end will read it. It goes with your operator ID and nothing else.', placeholder: '' });
-      if (v && v.trim()) G.msg((await sendReply(G, v.trim().slice(0, 280))) ? 'Sent. The relay doesn\'t say whether anyone has read it.' : 'NO CARRIER. The reply didn\'t go.');
+      if (v && v.trim()) G.msg((await sendReply(G, v.trim().slice(0, 280))) ? 'Sent.' : 'NO CARRIER.');
     });
     const status = el.querySelector('.status');
     const free = el.querySelector('.free');
@@ -287,7 +289,7 @@ export class UI {
     const update = () => {
       if (missing.length) status.textContent = `Readings missing: ${missing.map((k) => names[k]).join(', ')}.`;
       else if (!d.word) status.textContent = 'Choose a headline word.';
-      else status.textContent = `Ready. Next night's weather: ${d.word}.`;
+      else status.textContent = `Ready to broadcast: ${d.word}.`;
       el.querySelector('.send').disabled = !!missing.length || !d.word;
     };
     if (d.by) status.textContent = d.by;

@@ -48,7 +48,6 @@ export function tickRelayMessages(G) {
   m.heard = true; save(G.inbox);
   G.audio.blip(1200, 0.06, 'sine', 0.04); setTimeout(() => G.audio.blip(900, 0.08, 'sine', 0.04), 120);
   G.say(`[${m.from}] ${m.text}`, Math.max(6, m.text.length / 14)); // {op} becomes their operator ID
-  G.msg('Something came through on the relay. It\'s on the terminal too.');
 }
 
 export async function sendReply(G, text) {

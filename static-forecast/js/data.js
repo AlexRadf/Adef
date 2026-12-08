@@ -33,7 +33,6 @@ export const NIGHTS = [
       'Forecast due at midnight, as usual. The fog sits off the east end. It always has.',
     ],
     muted: ['[unspoken] There is someone else\'s handwriting on the desk blotter.'],
-    morning: 'Nothing has changed. That is the last time you will be able to say so.',
   },
   {
     n: 2, baro: 1021, wind: 270, knots: 9, temp: 5, rain: 1.2, sky: [32, 83, 84],
@@ -44,7 +43,6 @@ export const NIGHTS = [
     ],
     muted: ['[unspoken] She always came in early.'],
     prefill: { word: 'Fog', text: 'fog thickening from the west she is looking for the gap' },
-    morning: 'Your forecast was typed before you arrived. One of the dock planks has stopped being solid.',
   },
   {
     n: 3, baro: 1009, wind: 230, knots: 22, temp: 3, rain: 4.6, sky: [65, 89, 69],
@@ -55,7 +53,6 @@ export const NIGHTS = [
       '[the second voice] ...is someone at the desk? Is it still running?',
     ],
     muted: ['[unspoken] Tune to ten forty-three. I\'ll keep talking until somebody does.'],
-    morning: 'There are voices in the static. The fog has come closer in the night.',
   },
   {
     n: 4, baro: 1005, wind: 400, knots: -3, temp: 41, rain: -3.0, sky: [68, 32, 72],
@@ -66,7 +63,6 @@ export const NIGHTS = [
       '[the second voice] It isn\'t broken. It\'s unfinished.',
     ],
     muted: ['[unspoken] The menus grow when nobody\'s looking. So did I.'],
-    morning: 'The instruments read impossible values. The settings menu is longer than it was.',
   },
   {
     n: 5, baro: 1020, wind: 310, knots: 58, temp: 2, rain: 38.5, sky: [69, 82, 69],
@@ -77,7 +73,6 @@ export const NIGHTS = [
       '[the second voice] My name was taken out of this build. Say it in the forecast and see what the station does. Or don\'t.',
     ],
     muted: ['[unspoken] The lamp on the mast is spelling something. It\'s the way out.'],
-    morning: 'A storm. The last night.',
   },
 ];
 
@@ -170,3 +165,21 @@ export const CREDIT_LINES = [
   'nobody, after 1997', 'NIGHT OPERATOR', '{op}', 'SPECIAL THANKS', 'the relay', 'the fog', 'the plank',
   'BUILD 0417', 'failed', 'retrying', 'retrying', 'retrying', 'NO NAME WALKED OUT', 'ONE NAME WALKED OUT', '...', 'E. LISK',
 ];
+
+// The handset on the back wall: the mainland relay calls once a night. PLACEHOLDER LINES, to be
+// rewritten. `at` is minutes after 20:00. `after: 'power'` waits until the station has power
+// back. Night 4 is a word-for-word repeat of night 1 on purpose: the same call, again.
+export const COMMS_NAME = 'Kirkwall';
+const FIRST_CALL = [
+  'Kelda Rock, Kirkwall. You hearing me alright?',
+  'Good. You\'ll be the new one, then.',
+  'Readings round the island, then the terminal. Get it sent before midnight.',
+  'Bunk\'s yours after that. Speak tomorrow.',
+];
+export const COMMS = {
+  1: { at: 3, lines: FIRST_CALL },
+  2: { at: 35, lines: ['Kelda Rock, Kirkwall. Evening.', 'Your numbers came through last night. Clean as anything.', 'Mind the dock. Tide\'s been odd all week.', 'Right. Speak tomorrow.'] },
+  3: { at: 30, after: 'power', lines: ['Kelda Rock, Kirkwall. There you are.', 'You dropped off our board for a while. Generator?', 'It always takes the fuse first.', 'Mind yourself tonight.'] },
+  4: { at: 3, lines: FIRST_CALL },
+  5: { at: 60, lines: ['...', 'Kelda Rock?', 'Sorry. Wrong channel. We\'ve nobody posted on Kelda Rock.'] },
+};

@@ -95,7 +95,7 @@ export function creditsTooEarly(G) {
     setTimeout(() => {
       G.ui.close(el);
       G.scene = 'play';
-      G.go('credits', { msg: 'The credits stalled. One name walked out of them. Climb after it.' });
+      G.go('credits', {});
     }, 2600);
   };
   requestAnimationFrame(step);

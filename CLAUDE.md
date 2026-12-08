@@ -80,6 +80,13 @@ difficulty curve usually means an AI bug.
   always defined in code. Models in `assets/manifest.json` (`js/assets.js`) only replace
   visuals.
 - `js/look.js` is the post pass. The **Graphics: simple** setting bypasses it.
+- `js/station.js` holds per-night state in `G.station`: the handset calls (`COMMS` in
+  `js/data.js`, placeholder lines), the power cut and generator repair, and the lantern.
+  `world3d.js` builds the objects into `L.st`; `tickStation` drives them from the island's
+  update. `js/music.js` generates the placeholder score unless `assets/music/manifest.json`
+  lists a track for that area.
+- Nights end with `goToBed` (a short camera move and `G.fade`), and the next one opens with
+  `wakeUp`. `G.scene === 'cine'` while either plays.
 - **Memory between visits** (`js/visits.js`): a visit is a return after more than 30 minutes.
   The visit phase (2 = swapped, 3 = mirrored), oddities and the seven-chapter cycle are
   computed in `beginVisit` after the visit count increments. The log stays hidden until
@@ -107,5 +114,9 @@ difficulty curve usually means an AI bug.
 - Location is never requested.
 - Storage uses only `kelda.*` localStorage keys, and erasing touches only those.
 - `README.md` documents what the visit log stores. Update it if that changes.
+- The game explains almost nothing on screen. Don't add narration, hint text or messages that
+  give away a puzzle or say that forecasts become the weather. Interaction labels are off by
+  default. Prefer objects, sound and light. The owner writes dialogue, so new lines should be
+  marked as placeholders.
 - New story text follows the writing rules at the end of `STORY.md`. In particular, Edda
   speaks only from 1997, and the story's open questions stay unanswered.

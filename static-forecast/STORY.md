@@ -115,6 +115,14 @@ would ever hear it.
 - **boatperson:** spotted the Morse on the mast lamp, and the "shape" in her tapes. The kind
   of player she made the game for.
 
+### Kirkwall (the voice on the handset)
+- In the 1994 fiction: whoever is on duty at the mainland relay, calling the rock once a night.
+  Practical, kind, never curious. The only voice that tells the player what the job is.
+- What Edda did with it: the same call on night 4 as on night 1, word for word, as if the
+  mainland had looped; and on night 5 a voice that says there's nobody posted on Kelda Rock at
+  all. Nothing supernatural is ever confirmed. It could be a bug. It was written to feel like one.
+- The lines are placeholders for now (`COMMS` in `js/data.js`).
+
 ### The keeper
 - In the fiction, whoever is "on the relay" now: the voice that answers when a player writes
   back. Out of the fiction, the person running this copy of the game (see the README). The
